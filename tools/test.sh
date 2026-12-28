@@ -2,10 +2,10 @@
 # Все модульные тесты и самопроверка раннера.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p .cache
-bad='SCRIPT ERROR|Parse Error|Failed to load|^ERROR:|^WARNING:'
-timeout 60 godot --headless --path . --import >.cache/import.log 2>&1 || { cat .cache/import.log; exit 1; }
-if grep -E "$bad" .cache/import.log; then echo "FAIL: ошибки импорта"; exit 1; fi
+source tools/common.sh
+./tools/addons.sh || exit 1
+import_project || exit 1
+bad="$log_errors"
 timeout 60 godot --headless --path . res://tests/run.tscn >.cache/unit.log 2>&1 & unit=$!
 timeout 60 godot --headless --path . res://tests/run.tscn -- --selftest >.cache/selftest.log 2>&1 & self=$!
 wait $unit; unit_code=$?

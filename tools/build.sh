@@ -3,12 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
+source tools/common.sh
+./tools/addons.sh
 version=$(godot --version | grep -oE '^[0-9.]+\.stable')
-mkdir -p .cache build/linux build/windows
-[ -e .cache/templates ] || nix build -o .cache/templates 'nixpkgs#godotPackages.export-templates-bin'
-templates="$root/.cache/templates/share/godot/export_templates/$version"
-[ -d "$templates" ] || { echo "Нет шаблонов для $version: удалите .cache/templates и повторите"; exit 1; }
-godot --headless --path . --import >.cache/import.log 2>&1
+mkdir -p .cache "$shared_cache" build/linux build/windows
+[ -e "$shared_cache/templates" ] || nix build -o "$shared_cache/templates" 'nixpkgs#godotPackages.export-templates-bin'
+templates="$shared_cache/templates/share/godot/export_templates/$version"
+[ -d "$templates" ] || { echo "Нет шаблонов для $version: удалите .cache/shared/templates и повторите"; exit 1; }
+import_project
 pack() { # платформа, пресет, файл
   mkdir -p ".cache/xdg-$1/godot/export_templates"
   ln -sfn "$templates" ".cache/xdg-$1/godot/export_templates/$version"
