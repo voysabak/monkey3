@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/ability_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"laser"
+title = "Лазер из глаз"
+about = "Глаза не видят, зато стреляют. Держите монстра прямо перед собой"
+cooldown = 18.0
+boosted_cooldown = 11.0
+damage = 30
+duration = 1.80
+reach = 14.0
+stun = 0.0

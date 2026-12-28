@@ -69,7 +69,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			player.session.request_attack(player.role)
 		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-			_throw_lure()
+			_right_click()
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 		_key((event as InputEventKey).physical_keycode)
 
@@ -90,20 +90,26 @@ func _key(key: Key) -> void:
 	elif key == KEY_Q:
 		_place_marker()
 	elif key == KEY_R:
-		_throw_lure()
+		_right_click()
+	elif key == KEY_F or key == KEY_G:
+		player.session.request_ability(player.role, 0 if key == KEY_F else 1)
 	elif player.role == Types.Role.MUTE and GESTURE_KEYS.has(key):
 		player.session.request_gesture(player.role, GESTURE_KEYS[key])
 	elif player.role == Types.Role.DEAF and COMMAND_KEYS.has(key):
 		player.session.request_command(player.role, COMMAND_KEYS[key])
 
 
-func _throw_lure() -> void:
-	if player.role == Types.Role.MUTE:
+func _right_click() -> void:
+	if player.role == Types.Role.BLIND:
+		player.session.request_echo(player.role)
+	elif player.role == Types.Role.MUTE:
 		player.session.request_lure(player.role, aim_point(Lure.THROW_DISTANCE))
 
 
 func _place_marker() -> void:
-	if player.role == Types.Role.DEAF:
+	if player.role == Types.Role.BLIND:
+		player.session.request_echo(player.role)
+	elif player.role == Types.Role.DEAF:
 		player.session.request_combat_marker(player.role)
 	elif player.role == Types.Role.MUTE:
 		player.session.request_route_marker(player.role, aim_point())

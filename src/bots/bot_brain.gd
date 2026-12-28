@@ -27,6 +27,7 @@ var _order: Types.Command = Types.Command.ATTACK
 var _command_until: float = -1.0
 var _swing_ordered_until: float = -1.0
 var _lure_at: float = 0.0
+var _ability_at: float = 0.0
 var _last_track: Vector3 = Vector3.INF
 var _note_id: int = 0
 var _note_at: float = 0.0
@@ -84,6 +85,7 @@ func _enemy_near() -> bool:
 
 
 func _fight() -> void:
+	_use_abilities()
 	if player.role == Types.Role.BLIND:
 		_fight_as_blind()
 		return
@@ -108,6 +110,29 @@ func _fight() -> void:
 		_retreat(point)
 	elif distance > 8.0:
 		_walk(point, false)
+
+
+func _use_abilities() -> void:
+	if session.clock < _ability_at:
+		return
+	_ability_at = session.clock + session.rng.randf_range(0.5, 1.3)
+	var hunter: Hunter = session.hunter
+	if hunter.state == Hunter.State.STAGGER and player.role != Types.Role.BLIND:
+		return
+	var distance: float = player.global_position.distance_to(hunter.global_position)
+	match player.role:
+		Types.Role.MUTE:
+			if distance < 6.5 and hunter.state == Hunter.State.WINDUP and session.request_ability(player.role, 0):
+				return
+			if distance < 7.0:
+				session.request_ability(player.role, 1)
+		Types.Role.DEAF:
+			if not session.request_ability(player.role, 0) and distance < 7.0:
+				session.request_ability(player.role, 1)
+		Types.Role.BLIND:
+			if hunter.state != Hunter.State.WINDUP and player.can_see(hunter.global_position, 10.0, 12.0):
+				if not session.request_ability(player.role, 0):
+					session.request_ability(player.role, 1)
 
 
 ## Бросает игрушку за спину монстру, чтобы он отвернулся от отряда.
@@ -363,14 +388,15 @@ static func relative_name(viewer: Player, point: Vector3) -> String:
 	return RELATIVE_NAMES[posmod(roundi(angle / (PI * 0.5)), 4)]
 
 
-func _on_windup(_id: int, target: Types.Role, duration: float) -> void:
+func _on_windup(_id: int, _target: Types.Role, duration: float) -> void:
 	if not is_inside_tree():
 		return
-	if player.role == Types.Role.DEAF and target == Types.Role.BLIND and human != Types.Role.DEAF:
+	var threatened: bool = session.hunter.threatens(player.role)
+	if player.role == Types.Role.DEAF and session.hunter.threatens(Types.Role.BLIND) and human != Types.Role.DEAF:
 		# На реакцию человека закладывается 0,2 с сверх окна доджа.
-		var window: float = session.stats.get_value(target, &"dodge_window")
+		var window: float = session.stats.get_value(Types.Role.BLIND, &"dodge_window")
 		_say_dodge(duration - window - 0.2)
-	if target != player.role:
+	if not threatened:
 		return
 	var chance: float = 0.6
 	if player.role == Types.Role.BLIND and human == Types.Role.DEAF:

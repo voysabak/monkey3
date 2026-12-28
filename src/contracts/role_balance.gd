@@ -20,8 +20,8 @@ extends Resource
 @export var lure_duration: float
 @export var lure_cooldown: float
 @export var lure_hearing: float
-## Эхо; у зрячих нули.
-@export var echo_interval: float
+## Эхо по кнопке; у зрячих нули.
+@export var echo_cooldown: float
 @export var echo_duration: float
 @export var echo_radius: float
 @export_group("Улучшение (Q-01)")

@@ -70,7 +70,8 @@ func _ready() -> void:
 	await _shot("dodge")
 	if _role == Types.Role.MUTE:
 		session.request_lure(_role, session.level.nearest_walkable(hunter.global_position + Vector3(1.5, 0, 1.0)))
-	session._next_echo = 0.0
+	session._echo_ready_at = 0.0
+	session.request_echo(Types.Role.BLIND)
 	await _wait(0.45)
 	await _shot("fight")
 	hunter.receive_hit(Types.Role.BLIND, 5000)
@@ -89,7 +90,8 @@ func _ready() -> void:
 	for room: StringName in [LevelInfo.REACTOR, LevelInfo.STORAGE, LevelInfo.HUB]:
 		me.global_position = session.level.nearest_walkable(session.level.room_center(room) + Vector3(0, 0, 5.0))
 		me.look_toward(session.level.room_center(room))
-		session._next_echo = 0.0
+		session._echo_ready_at = 0.0
+		session.request_echo(Types.Role.BLIND)
 		await _wait(0.45)
 		await _shot(String(room))
 	session.match_state.damage_team(9)

@@ -31,6 +31,11 @@ signal command_given(command: Types.Command)
 signal noise_made(source: StringName, point: Vector3, loudness: float)
 ## Глухая-напарница указывает слепой точку вместе с репликой.
 signal bot_pointed(point: Vector3)
+signal ability_used(id: StringName, role: Types.Role, point: Vector3)
+signal enemy_stunned(enemy_id: int, kind: StringName, seconds: float)
+## Монстр погасил свет в лаборатории.
+signal lights_out(seconds: float)
+signal player_slimed(role: Types.Role, seconds: float)
 signal echo_pulsed(origin: Vector3)
 ## Реплика глухой-напарницы: замена голосового чата в игре с ботами.
 signal bot_spoke(role: Types.Role, text: String)

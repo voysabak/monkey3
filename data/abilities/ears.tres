@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AbilityBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/ability_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ears"
+title = "Самонаводящиеся уши"
+about = "Уши отрываются, сами находят монстра за любым углом и оглушают"
+cooldown = 18.0
+boosted_cooldown = 11.0
+damage = 25
+duration = 9.0
+reach = 1.20
+stun = 1.40
+count = 2

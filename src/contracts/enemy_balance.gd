@@ -26,3 +26,8 @@ extends Resource
 @export var rage_health: float
 @export var rage_attack_pause: float
 @export var rage_speed: float
+@export var specials: Array[EnemyAttack] = []
+## Пауза между любыми двумя особыми атаками.
+@export var special_pause: float
+## После оглушения монстр столько секунд не оглушается снова.
+@export var stun_immunity: float

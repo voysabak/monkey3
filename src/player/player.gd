@@ -15,6 +15,11 @@ var wish: Vector2 = Vector2.ZERO
 var gesture_until: float = -1.0
 var gesture: Types.Gesture
 
+## Слизь после чиха: ходит медленнее.
+var slimed_until: float = -1.0
+var _slime_factor: float = 1.0
+var _pull: Vector3 = Vector3.ZERO
+var _pull_until: float = -1.0
 var _attack_ready_at: float = 0.0
 var _dodge_ready_at: float = 0.0
 var _dodge_started: float = -100.0
@@ -64,6 +69,20 @@ func can_see(point: Vector3, distance: float, arc: float) -> bool:
 
 func seconds_since_dodge() -> float:
 	return session.clock - _dodge_started
+
+
+func slime(seconds: float, factor: float) -> void:
+	slimed_until = session.clock + seconds
+	_slime_factor = factor
+	EventBus.player_slimed.emit(role, seconds)
+
+
+## Язык монстра тащит обезьяну к себе.
+func pull(point: Vector3, speed: float, stop_at: float) -> void:
+	var offset: Vector3 = point - global_position
+	offset.y = 0.0
+	_pull = offset.normalized() * speed
+	_pull_until = session.clock + maxf(0.0, offset.length() - stop_at) / speed
 
 
 func attack() -> bool:
@@ -128,11 +147,15 @@ func _physics_process(_delta: float) -> void:
 	if not session.is_running():
 		velocity = Vector3.ZERO
 		return
-	if session.clock - _dodge_started < session.stats.get_value(role, &"dodge_duration"):
+	if session.clock < _pull_until:
+		velocity = _pull
+	elif session.clock - _dodge_started < session.stats.get_value(role, &"dodge_duration"):
 		velocity = _dodge_direction * session.stats.get_value(role, &"dodge_speed")
 	else:
 		var input: Vector2 = wish.limit_length(1.0)
 		var speed: float = session.stats.get_value(role, &"move_speed")
+		if session.clock < slimed_until:
+			speed *= _slime_factor
 		if input.y < -0.1:
 			speed *= session.stats.get_value(role, &"back_speed_factor")
 		velocity = (right() * input.x + forward() * input.y) * speed

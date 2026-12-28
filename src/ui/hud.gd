@@ -3,9 +3,9 @@ extends Control
 ## Ролевой HUD: здоровье, цель, перезарядки, метки, реплики напарницы.
 
 const CONTROLS: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "ЛКМ удар · ПКМ бросить игрушку · Пробел додж · Q зелёная метка · M карта · E взять · N записки",
-	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять · N записки",
-	Types.Role.BLIND: "ЛКМ удар · Пробел додж · E взять · N записки",
+	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E взять / читать · N записки",
+	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
+	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · N записки",
 }
 const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне"
 const COMMAND_WORDS: Dictionary[Types.Command, String] = {
@@ -18,6 +18,10 @@ const HUNT_TEXT: Dictionary[Types.Role, String] = {
 	Types.Role.BLIND: "Идите по голубой стрелке, бейте по команде",
 }
 const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 назад   5 стоп   6 за мной"
+const STUN_TEXT: Dictionary[StringName, String] = {
+	&"dance": "Монстр танцует! Бейте!", &"slip": "Поскользнулся! Бейте!",
+	&"ears": "Уши попали! Монстр оглушён", &"scream": "Монстра снесло криком!",
+}
 const REASONS: Dictionary[StringName, String] = {
 	&"health": "Отряд повержен", &"time": "Время вышло", &"evacuated": "Вы выбрались",
 }
@@ -30,6 +34,8 @@ var _speech: String = ""
 var _speech_until: float = 0.0
 var _notice: String = ""
 var _notice_until: float = 0.0
+var _slime: float = 0.0
+var _slime_seconds: float = 1.0
 var _hurt: float = 0.0
 var _swing: float = 0.0
 var _hit: float = 0.0
@@ -50,6 +56,14 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 		_speech_until = session.clock + 1.2)
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("В слабое место! Урон ×2", 1.4))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
+	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
+		notice(STUN_TEXT.get(kind, ""), 1.6))
+	EventBus.lights_out.connect(func(_seconds: float) -> void:
+		notice("Монстр почуял вас в темноте" if _role == Types.Role.BLIND else "Свет погас! Слушайте слепую", 2.5))
+	EventBus.player_slimed.connect(func(role: Types.Role, seconds: float) -> void:
+		if role == _role:
+			_slime = 1.0
+			_slime_seconds = seconds)
 	EventBus.phase_changed.connect(_on_phase)
 	EventBus.note_updated.connect(_on_note)
 	EventBus.upgrade_applied.connect(_on_upgrade)
@@ -117,7 +131,11 @@ func _on_note(id: int) -> void:
 
 
 func _on_upgrade(role: Types.Role) -> void:
-	notice("Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
+	var level: int = session.stats.get_level(role)
+	if role == _role and level <= 2:
+		notice("Новая способность: %s — клавиша %s" % [AbilityService.info(role, level - 1).title, "FG"[level - 1]], 6.0)
+	else:
+		notice("Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
 
 
 func _on_vote(winner: Types.Role) -> void:
@@ -127,6 +145,7 @@ func _on_vote(winner: Types.Role) -> void:
 
 func _process(delta: float) -> void:
 	_hurt = maxf(0.0, _hurt - delta * 1.3)
+	_slime = maxf(0.0, _slime - delta / _slime_seconds)
 	_swing = maxf(0.0, _swing - delta * 4.0)
 	_hit = maxf(0.0, _hit - delta * 3.0)
 	queue_redraw()
@@ -141,6 +160,10 @@ func _draw() -> void:
 			var inset: float = index * 14.0
 			draw_rect(Rect2(Vector2.ONE * inset, size - Vector2.ONE * inset * 2.0),
 					Color(0.8, 0.02, 0.02, _hurt * (0.5 - index * 0.08)), false, 14.0)
+	if _slime > 0.0:
+		_draw_slime()
+	if _role == Types.Role.BLIND and session.abilities.is_laser_on():
+		_draw_laser(middle)
 	_draw_team()
 	_draw_objective()
 	_draw_markers()
@@ -159,6 +182,28 @@ func _draw() -> void:
 		_text(Vector2(middle.x, bottom - 26), "Команды слепой:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
+
+
+## Сопли монстра стекают по экрану.
+func _draw_slime() -> void:
+	for index: int in 16:
+		var x: float = size.x * fposmod(index * 0.381, 1.0)
+		var drop: float = (1.0 - _slime) * size.y * 0.35
+		var y: float = size.y * fposmod(index * 0.617, 1.0) + drop
+		var radius: float = 34.0 + fposmod(index * 37.0, 70.0)
+		var color := Color(0.45, 0.75, 0.15, 0.55 * minf(1.0, _slime * 2.0))
+		draw_circle(Vector2(x, y), radius, color)
+		draw_line(Vector2(x, y - drop - radius), Vector2(x, y), color, radius * 0.5)
+		draw_circle(Vector2(x - radius * 0.3, y - radius * 0.3), radius * 0.18, Color(0.9, 1.0, 0.7, color.a * 0.7))
+
+
+func _draw_laser(middle: Vector2) -> void:
+	var flicker: float = randf_range(0.7, 1.0)
+	for side: float in [-1.0, 1.0]:
+		var from := Vector2(middle.x + side * size.x * 0.16, size.y)
+		draw_line(from, middle, Color(1, 0.05, 0.05, 0.35 * flicker), 34.0, true)
+		draw_line(from, middle, Color(1, 0.75, 0.7, flicker), 9.0, true)
+	draw_circle(middle, 16.0 * flicker, Color(1, 0.6, 0.5, 0.8))
 
 
 func _draw_team() -> void:
@@ -206,13 +251,25 @@ func _draw_cooldowns() -> void:
 	var spot := Vector2(size.x - 60, size.y - 70)
 	_dial(spot, "Удар", player.attack_cooldown_left(), session.stats.get_value(_role, &"attack_cooldown"), UiKit.INK)
 	_dial(spot - Vector2(92, 0), "Додж", player.dodge_cooldown_left(), session.stats.get_value(_role, &"dodge_cooldown"), Color(0.5, 0.8, 1))
+	_draw_abilities(spot - Vector2(0, 118))
 	if _role == Types.Role.BLIND:
+		_dial(spot - Vector2(184, 0), "Эхо", session.echo_cooldown_left(), session.stats.get_value(_role, &"echo_cooldown"), Color(0.45, 0.85, 1))
 		return
 	var kind: Types.MarkerKind = Types.MarkerKind.ROUTE if _role == Types.Role.MUTE else Types.MarkerKind.COMBAT
 	_dial(spot - Vector2(184, 0), "Метка", session.markers.cooldown_left(kind), session.stats.get_value(_role, &"marker_cooldown"),
 			UiKit.ROUTE if _role == Types.Role.MUTE else UiKit.COMBAT)
 	if _role == Types.Role.MUTE:
 		_dial(spot - Vector2(276, 0), "Игрушка", session.lure.cooldown_left(), session.stats.get_value(_role, &"lure_cooldown"), Color(1, 0.8, 0.3))
+
+
+func _draw_abilities(spot: Vector2) -> void:
+	for slot: int in [1, 0]:
+		if not session.abilities.is_unlocked(_role, slot):
+			continue
+		var data: AbilityBalance = AbilityService.info(_role, slot)
+		_dial(spot, "FG"[slot] + "  " + data.title.get_slice(" ", 0).trim_suffix(","), session.abilities.cooldown_left(data.id),
+				session.abilities.cooldown_of(_role, slot), Color(0.95, 0.45, 1.0))
+		spot.x -= 150.0
 
 
 func _dial(center: Vector2, title: String, left: float, total: float, color: Color) -> void:

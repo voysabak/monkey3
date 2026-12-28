@@ -87,3 +87,67 @@ func test_weak_spot_hidden_behind_walls() -> void:
 	session.players[Types.Role.DEAF].global_position = session.level.room_center(LevelInfo.STORAGE)
 	check(not session.hunter.is_seen_by(Types.Role.DEAF), "за стеной нет")
 	TestWorld.destroy(session)
+
+
+func _attack(session: Session, id: StringName) -> EnemyAttack:
+	for attack: EnemyAttack in session.hunter.data.specials:
+		if attack.id == id:
+			return attack
+	return null
+
+
+func _special(id: StringName, distance: float) -> Session:
+	var session: Session = TestWorld.create()
+	for role: Types.Role in [Types.Role.MUTE, Types.Role.DEAF]:
+		TestWorld.hide(session, role)
+	var blind: Player = TestWorld.face(session, Types.Role.BLIND, distance)
+	session.hunter._facing = PI
+	session.hunter.target = blind.role
+	session.hunter._start_attack(_attack(session, id))
+	return session
+
+
+func test_sneeze_slimes_unless_dodged() -> void:
+	for dodges: bool in [false, true]:
+		var session: Session = _special(&"sneeze", 5.0)
+		await TestWorld.step(1.4)
+		if dodges:
+			session.request_dodge(Types.Role.BLIND, Vector3.RIGHT)
+		await TestWorld.step(0.4)
+		check_equal(session.match_state.team_health, 9 if dodges else 8, "урон чиха, додж %s" % dodges)
+		check_equal(session.players[Types.Role.BLIND].slimed_until > session.clock, not dodges, "слизь, додж %s" % dodges)
+		TestWorld.destroy(session)
+
+
+func test_area_attack_costs_one_health() -> void:
+	var session: Session = _special(&"sneeze", 5.0)
+	session.players[Types.Role.DEAF].global_position = session.hunter.global_position + Vector3(1.4, 0, 5.0)
+	await TestWorld.step(1.8)
+	check(session.players[Types.Role.DEAF].slimed_until > session.clock, "соседку тоже задело")
+	check_equal(session.match_state.team_health, 8, "здоровье снято один раз")
+	TestWorld.destroy(session)
+
+
+func test_leap_lands_near_target() -> void:
+	var session: Session = _special(&"leap", 6.0)
+	await TestWorld.step(1.7)
+	check(session.hunter.global_position.distance_to(session.players[Types.Role.BLIND].global_position) < 2.8, "долетел")
+	check(session.level.is_walkable(session.hunter.global_position), "не в стене")
+	check_equal(session.match_state.team_health, 8, "приземлился на цель")
+	TestWorld.destroy(session)
+
+
+func test_tongue_pulls_without_damage() -> void:
+	var session: Session = _special(&"tongue", 7.0)
+	await TestWorld.step(1.7)
+	check(session.hunter.global_position.distance_to(session.players[Types.Role.BLIND].global_position) < 3.5, "подтащил")
+	check_equal(session.match_state.team_health, 9, "сам язык не ранит")
+	TestWorld.destroy(session)
+
+
+func test_darkness_only_in_rage() -> void:
+	var session: Session = _special(&"darkness", 5.0)
+	await TestWorld.step(1.4)
+	check(session.lights_out_until > session.clock, "свет погас")
+	check(_attack(session, &"darkness").rage_only, "только в ярости")
+	TestWorld.destroy(session)

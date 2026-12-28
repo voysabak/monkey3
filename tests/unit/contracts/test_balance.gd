@@ -30,8 +30,8 @@ func test_markers_and_echo() -> void:
 	check_equal(_role("deaf").marker_duration, 3.0, "красная метка")
 	check_equal(_role("deaf").marker_cooldown, 12.0, "КД красной")
 	check_equal(_role("blind").marker_duration, 0.0, "слепая без метки")
-	check_equal(_role("blind").echo_interval, 6.5, "интервал эха")
-	check_equal(_role("blind").echo_duration, 1.0, "длительность эха")
+	check_equal(_role("blind").echo_cooldown, 4.0, "КД эха")
+	check_equal(_role("blind").echo_duration, 1.6, "длительность эха")
 	check_equal(_role("blind").echo_radius, 12.0, "радиус эха")
 
 

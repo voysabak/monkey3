@@ -14,14 +14,16 @@ func setup(session: Session, role: Types.Role) -> void:
 	_role = role
 	visible = false
 	var content: VBoxContainer = UiKit.centered_panel(self)
-	UiKit.label(content, "Кому отдать улучшение?", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(content, "Вирус в добыче даёт силу. Кому?", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var line: HBoxContainer = UiKit.row(content, 18)
 	for choice: Types.Role in Types.PLAYABLE_ROLES:
 		var card: VBoxContainer = UiKit.column(line, 10)
-		card.custom_minimum_size.x = 270
+		card.custom_minimum_size.x = 320
 		UiKit.label(card, Types.ROLE_NAMES[choice], 26, Types.ROLE_COLORS[choice]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_effects[choice] = UiKit.label(card, "", 18)
 		_effects[choice].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_effects[choice].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_effects[choice].custom_minimum_size.y = 170
 		_buttons.append(UiKit.button(card, "Голосовать", func() -> void:
 			_session.request_vote(_role, choice)))
 	_status = UiKit.label(content, "", 18, UiKit.DIM)

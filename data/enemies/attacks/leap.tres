@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyAttack" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/enemy_attack.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"leap"
+windup = 1.50
+min_range = 4.50
+max_range = 10.0
+reach = 2.70
+arc = 180.0
+damage = 1
+cooldown = 10.0
+first_monster = 2
+rage_only = false
+effect_seconds = 0.55
+effect_power = 0.0
