@@ -10,12 +10,11 @@ static func create(session: Session) -> LootModel:
 	var model := LootModel.new()
 	model._session = session
 	model.add_child(model._spin)
-	for index: int in 7:
-		var angle: float = (index - 3) * 0.32
-		var size: float = 0.2 - absf(index - 3) * 0.025
-		var part: MeshInstance3D = Shapes.ball(model._spin, Vector3(size, 0.2, size),
-				Vector3(cos(angle) * 0.45 - 0.35, sin(angle) * 0.45, 0), Color(1, 0.85, 0.15))
-		Shapes.glow(part, Color(1.0, 0.7, 0.1), 1.2)
+	var peel: StandardMaterial3D = Surfaces.skin(0.4, 0.3, 0.5)
+	peel.emission_enabled = true
+	peel.emission = Color(1.0, 0.65, 0.1)
+	peel.emission_energy_multiplier = 0.35
+	Surfaces.model(model._spin, "banana", peel).rotation.z = 0.3
 	var light := OmniLight3D.new()
 	light.light_color = Color(1, 0.8, 0.3)
 	light.omni_range = 5.0

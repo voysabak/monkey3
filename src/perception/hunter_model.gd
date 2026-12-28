@@ -2,15 +2,13 @@ class_name HunterModel
 extends Node3D
 ## Охотник: сутулая туша с длинными руками, лишними глазами и слишком широкой улыбкой.
 
-const HIDE: Color = Color(0.36, 0.22, 0.31)
-const PALE: Color = Color(0.62, 0.5, 0.5)
-
 var _hunter: Hunter
 var _body: Node3D = Node3D.new()
 var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _eyes: Array[MeshInstance3D] = []
-var _jaw: MeshInstance3D
+var _head: Node3D = Node3D.new()
+var _jaw: Node3D = Node3D.new()
 var _weak: Node3D = Node3D.new()
 var _glow: OmniLight3D = OmniLight3D.new()
 var _walk: float = 0.0
@@ -42,44 +40,52 @@ func _on_attack(id: int, _target: Types.Role, _avoided: bool) -> void:
 
 func _build() -> void:
 	add_child(_body)
-	Shapes.ball(_body, Vector3(1.35, 1.5, 1.1), Vector3(0, 1.45, 0.1), HIDE)
-	Shapes.ball(_body, Vector3(0.9, 0.9, 0.5), Vector3(0, 1.2, -0.3), PALE.darkened(0.35))
-	Shapes.ball(_body, Vector3(1.0, 0.85, 0.85), Vector3(0, 2.15, -0.35), HIDE.lightened(0.05))
-	Shapes.ball(_body, Vector3(0.82, 0.4, 0.3), Vector3(0, 1.98, -0.68), Color(0.25, 0.02, 0.04))
-	_jaw = Shapes.ball(_body, Vector3(0.86, 0.22, 0.42), Vector3(0, 1.8, -0.62), PALE.darkened(0.2))
-	for index: int in 9:
-		var along: float = (index - 4) * 0.085
-		var depth: float = -0.83 + absf(along) * 0.35
-		var tooth: MeshInstance3D = Shapes.cone(_body, 0.035, 0.16, Vector3(along, 2.07, depth), Color(0.93, 0.88, 0.7))
-		tooth.rotation.x = PI
-	for spot: Vector3 in [Vector3(-0.22, 2.34, 0.17), Vector3(0.24, 2.3, 0.2), Vector3(-0.02, 2.48, 0.11),
-			Vector3(0.38, 2.42, 0.09), Vector3(-0.4, 2.22, 0.1)]:
-		var eye: MeshInstance3D = Shapes.ball(_body, Vector3.ONE * spot.z, Vector3(spot.x, spot.y, -0.7 + absf(spot.x) * 0.4), Color(1, 0.8, 0.2))
-		Shapes.glow(eye, Color(1.0, 0.55, 0.1), 2.0)
+	var hide: StandardMaterial3D = Surfaces.skin(0.75, 0.25, 0.7, true)
+	Surfaces.model(_body, "hunter_body", hide)
+	_head.position = Vector3(0, 2.1, -0.26)
+	_body.add_child(_head)
+	Surfaces.model(_head, "hunter_head", hide)
+	_jaw.position = Vector3(0, -0.1, 0.0)
+	_head.add_child(_jaw)
+	Surfaces.model(_jaw, "hunter_jaw", hide)
+	for index: int in 13:
+		var along: float = (index - 6) / 6.0
+		var size: float = 0.1 + 0.07 * absf(sin(index * 2.3))
+		var depth: float = lerpf(-0.5, -0.31, absf(along))
+		_tooth(_head, Vector3(along * 0.3, -0.07 - size * 0.45, depth), size, PI)
+		_tooth(_jaw, Vector3(along * 0.24, 0.02 + size * 0.35, depth + 0.06), size * 0.85, 0.0)
+	for spot: Vector3 in [Vector3(-0.16, 0.2, 0.17), Vector3(0.17, 0.18, 0.21), Vector3(0.01, 0.29, 0.1),
+			Vector3(0.31, 0.27, 0.085), Vector3(-0.31, 0.12, 0.1)]:
+		var lift: float = sqrt(maxf(0.0, 1.0 - pow(spot.x / 0.4, 2.0) - pow((spot.y - 0.16) / 0.33, 2.0)))
+		var point := Vector3(spot.x, spot.y, -0.05 - 0.36 * lift)
+		var eye: MeshInstance3D = Shapes.ball(_head, Vector3.ONE * spot.z, point, Color(1, 0.75, 0.2))
+		(eye.material_override as StandardMaterial3D).roughness = 0.05
+		Shapes.glow(eye, Color(1.0, 0.42, 0.05), 0.7)
 		_eyes.append(eye)
-	for index: int in 5:
-		var spike: MeshInstance3D = Shapes.cone(_body, 0.1, 0.45, Vector3(0, 2.3 - index * 0.28, 0.45 + sin(index * 0.8) * 0.2), PALE)
-		spike.rotation.x = 0.9
+		var outward: Vector3 = (Vector3(spot.x * 0.5, 0, -1)).normalized()
+		Shapes.ball(_head, Vector3(0.16, 0.62, 0.2) * spot.z, point + outward * spot.z * 0.44, Color.BLACK)
 	for side: float in [-1.0, 1.0]:
+		var letter: String = "l" if side < 0.0 else "r"
 		var arm := Node3D.new()
-		arm.position = Vector3(side * 0.68, 1.95, 0)
+		arm.position = Vector3(side * 0.66, 1.98, 0.04)
 		_body.add_child(arm)
-		Shapes.ball(arm, Vector3(0.36, 1.0, 0.36), Vector3(side * 0.08, -0.4, 0), HIDE)
-		Shapes.ball(arm, Vector3(0.28, 1.0, 0.28), Vector3(side * 0.12, -1.1, -0.1), HIDE.lightened(0.05))
-		for claw: int in 3:
-			var nail: MeshInstance3D = Shapes.cone(arm, 0.05, 0.36, Vector3(side * 0.12 + (claw - 1) * 0.1, -1.65, -0.18), PALE)
-			nail.rotation.x = PI + 0.4
+		Surfaces.model(arm, "hunter_arm_" + letter, hide).scale = Vector3.ONE * 0.92
 		_arms.append(arm)
 		var leg := Node3D.new()
-		leg.position = Vector3(side * 0.3, 0.85, 0.1)
+		leg.position = Vector3(side * 0.24, 0.95, 0.12)
 		_body.add_child(leg)
-		Shapes.ball(leg, Vector3(0.4, 0.95, 0.42), Vector3(0, -0.38, 0), HIDE)
-		Shapes.ball(leg, Vector3(0.38, 0.18, 0.6), Vector3(0, -0.78, -0.12), HIDE.lightened(0.05))
+		Surfaces.model(leg, "hunter_leg", hide)
 		_legs.append(leg)
 	_glow.position = Vector3(0, 2.2, -1.1)
 	_glow.omni_range = 5.0
 	_glow.light_color = Color(1.0, 0.25, 0.08)
 	add_child(_glow)
+
+
+func _tooth(parent: Node3D, point: Vector3, size: float, turn: float) -> void:
+	var tooth: MeshInstance3D = Shapes.cone(parent, 0.026, size, point, Color(0.86, 0.78, 0.55))
+	tooth.rotation.x = turn
+	(tooth.material_override as StandardMaterial3D).roughness = 0.25
 
 
 ## Пульсирующая рана на открытом боку. Рисуется поверх тела, но только для глухой.
@@ -129,7 +135,8 @@ func _process(delta: float) -> void:
 		var raised: float = 2.9 * smoothstep(0.0, 0.45, rage)
 		_arms[index].rotation.x = maxf(raised, _slam * 0.9) + sin(_walk) * 0.4 * -side * stride * (1.0 - rage)
 		_arms[index].rotation.z = side * (0.12 + rage * 0.35)
-	_jaw.position.y = 1.8 - rage * 0.28 - absf(sin(_walk * 0.5)) * 0.04
-	_glow.light_energy = (1.6 if _hunter.enraged else 0.3) + rage * 5.0
+	_jaw.rotation.x = -0.12 - rage * 0.65 - absf(sin(_walk * 0.5)) * 0.08
+	_head.rotation = Vector3(0.1 * stride + rage * 0.2, sin(_walk * 0.5) * 0.12 * (1.0 - rage), randf_range(-1, 1) * rage * 0.05)
+	_glow.light_energy = (1.0 if _hunter.enraged else 0.3) + rage * 1.8
 	for eye: MeshInstance3D in _eyes:
-		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = (4.0 if _hunter.enraged else 1.6) + rage * 8.0
+		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = (2.5 if _hunter.enraged else 0.8) + rage * 2.0

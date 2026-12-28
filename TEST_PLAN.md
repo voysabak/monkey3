@@ -7,6 +7,7 @@
 ./tools/build.sh   # сборки Linux и Windows в build/
 ./tools/autoplay.sh      # 20 полных матчей ботов
 ./tools/balance.sh       # решают ли исход команды глухой
+./tools/bake.sh          # заново слепить модели, если менялся tools/bake_models.gd
 ./tools/shots.sh ПАПКА   # снимки экрана всех ролей без окна
 ./tools/voice_probe.sh   # замер голоса между копиями игры, ~30 с
 # Steam: проверка функций; с "-- --online" создаёт приватное лобби (нужен запущенный Steam)

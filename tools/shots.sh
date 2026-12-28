@@ -9,6 +9,11 @@ for role in 0 1 2 3; do
   WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 60 "$cage" -- godot --path . --display-driver wayland \
     --audio-driver Dummy --resolution 1600x900 res://tests/visual/shots.tscn -- --role=$role --out="$out" >"$out/$role.log" 2>&1 & pids+=($!)
 done
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 60 "$cage" -- godot --path . --display-driver wayland \
+  --audio-driver Dummy --resolution 1600x900 res://tests/visual/gallery.tscn -- --out="$out" >"$out/gallery.log" 2>&1 & pids+=($!)
+mkdir -p "$out/fast"
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 60 "$cage" -- godot --path . --display-driver wayland \
+  --audio-driver Dummy --resolution 1600x900 res://tests/visual/gallery.tscn -- --out="$out/fast" --fast >"$out/gallery-fast.log" 2>&1 & pids+=($!)
 code=0; for pid in "${pids[@]}"; do wait "$pid" || code=1; done
 grep -hE 'SCRIPT ERROR|SHADER ERROR|^ERROR' "$out"/*.log | grep -v shader_cache | sort | uniq -c && code=1
 exit $code

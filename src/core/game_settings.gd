@@ -6,6 +6,8 @@ const PATH: String = "user://settings.cfg"
 
 static var mouse_sensitivity: float = 1.0
 static var volume: float = 0.8
+## Выключите на слабой видеокарте: меньше меха, нет лучей и отражений.
+static var high_graphics: bool = true
 ## Роли, для которых подсказка уже показана в этом запуске.
 static var briefed: Array[Types.Role] = []
 

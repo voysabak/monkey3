@@ -20,6 +20,7 @@ var _shown_hunter: Hunter
 
 ## NONE — матч без человека, для автоматической проверки.
 func start(role: Types.Role, random_seed: int = -1) -> void:
+	Surfaces.detailed = role != Types.Role.BLIND
 	human_role = role
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	EventBus.reset()
@@ -64,6 +65,14 @@ func _setup_human() -> void:
 		human.camera.add_child(BlindVision.create(session))
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	if human_role != Types.Role.BLIND:
+		var film := ColorRect.new()
+		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var film_material := ShaderMaterial.new()
+		film_material.shader = load("res://src/perception/film.gdshader") as Shader
+		film.material = film_material
+		layer.add_child(film)
 	hud = Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	map = MapView.new()
@@ -170,12 +179,33 @@ func _environment() -> void:
 	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	settings.ambient_light_color = Color(0.45, 0.55, 0.65)
 	settings.ambient_light_energy = 0.22
-	settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	settings.tonemap_mode = Environment.TONE_MAPPER_AGX
+	settings.tonemap_exposure = 1.4
 	settings.ssao_enabled = true
 	if human_role != Types.Role.BLIND:
+		settings.ambient_light_energy = 0.75
+		settings.ssao_intensity = 3.0
 		settings.glow_enabled = true
-		settings.fog_enabled = true
-		settings.fog_light_color = Color(0.05, 0.07, 0.08)
-		settings.fog_density = 0.035
+		settings.glow_intensity = 0.7
+		settings.glow_bloom = 0.04
+		settings.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		settings.adjustment_enabled = true
+		settings.adjustment_contrast = 1.08
+		settings.adjustment_saturation = 1.18
+		if GameSettings.high_graphics:
+			settings.ssr_enabled = true
+			settings.ssr_max_steps = 48
+			settings.ssil_enabled = true
+			settings.volumetric_fog_enabled = true
+			settings.volumetric_fog_density = 0.028
+			settings.volumetric_fog_albedo = Color(0.75, 0.82, 0.85)
+			settings.volumetric_fog_length = 36.0
+			settings.volumetric_fog_ambient_inject = 0.15
+		else:
+			settings.fog_enabled = true
+			settings.fog_light_color = Color(0.05, 0.07, 0.08)
+			settings.fog_density = 0.03
+	get_viewport().msaa_3d = Viewport.MSAA_2X if GameSettings.high_graphics else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 1.0 if GameSettings.high_graphics else 0.8
 	world.environment = settings
 	add_child(world)
