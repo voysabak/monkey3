@@ -5,11 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = &"hunter"
-max_health = 500
+max_health = 1000
 attack_damage = 1
 windup_duration = 1.2
 attack_pause = 2.0
-patrol_speed = 1.8
+patrol_speed = 2.4
 chase_speed = 5.0
 windup_speed = 3.5
 turn_speed = 4.0
@@ -19,3 +19,9 @@ strike_range = 3.2
 strike_arc = 60.0
 stagger_duration = 0.8
 forget_after = 7.0
+critical_multiplier = 2.0
+weak_spot_seconds = 8.0
+miss_stagger = 1.6
+rage_health = 0.5
+rage_attack_pause = 1.2
+rage_speed = 5.6

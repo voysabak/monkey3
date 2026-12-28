@@ -16,6 +16,10 @@ extends Resource
 ## Метка роли; у слепой нули.
 @export var marker_duration: float
 @export var marker_cooldown: float
+## Приманка немой; у остальных нули.
+@export var lure_duration: float
+@export var lure_cooldown: float
+@export var lure_hearing: float
 ## Эхо; у зрячих нули.
 @export var echo_interval: float
 @export var echo_duration: float

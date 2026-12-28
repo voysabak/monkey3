@@ -3,9 +3,6 @@ extends Node
 ## Напарник для игры без друзей. Действует через те же request_*, что и человек.
 ## Немая ведёт к цели, глухая подсказывает слепой, слепая дерётся.
 
-const SEARCH_ORDER: Array[StringName] = [
-	LevelInfo.ISOLATOR, LevelInfo.STORAGE, LevelInfo.REACTOR, LevelInfo.HUB,
-]
 const RELATIVE_NAMES: Array[String] = ["прямо", "направо", "назад", "налево"]
 
 var player: Player
@@ -14,7 +11,6 @@ var session: Session
 var human: Types.Role = Types.Role.NONE
 
 var _agent: PathAgent
-var _search_index: int = 0
 var _holding: bool = false
 var _order_point: Vector3 = Vector3.INF
 var _order_until: float = 0.0
@@ -27,6 +23,11 @@ var _loot_since: float = -1.0
 var _fight_since: float = -1.0
 var _vote_at: float = -1.0
 var _vote_round: int = 0
+var _order: Types.Command = Types.Command.ATTACK
+var _command_until: float = -1.0
+var _swing_ordered_until: float = -1.0
+var _lure_at: float = 0.0
+var _last_track: Vector3 = Vector3.INF
 var _note_id: int = 0
 var _note_at: float = 0.0
 var _asked: bool = false
@@ -42,6 +43,8 @@ func setup(new_player: Player, human_role: Types.Role) -> void:
 	EventBus.enemy_windup_started.connect(_on_windup)
 	EventBus.gesture_shown.connect(_on_gesture)
 	EventBus.phase_changed.connect(_on_phase_changed)
+	EventBus.command_given.connect(_on_command)
+	EventBus.track_left.connect(_on_track)
 
 
 func _physics_process(_delta: float) -> void:
@@ -81,25 +84,21 @@ func _enemy_near() -> bool:
 
 
 func _fight() -> void:
+	if player.role == Types.Role.BLIND:
+		_fight_as_blind()
+		return
 	var hunter: Hunter = session.hunter
 	var point: Vector3 = hunter.global_position
 	var distance: float = player.global_position.distance_to(point)
-	var visible: bool = session.level.has_line(player.global_position, point)
-	if player.role == Types.Role.BLIND:
-		if not visible or distance > 2.1:
-			_walk(point)
-		if visible:
-			player.look_toward(point, 0.2)
-			if distance < 2.7 and session.clock >= _swing_at and session.request_attack(player.role):
-				# Без красной метки слепая бьёт неуверенно: наводка глухой ускоряет бой.
-				var marked: bool = session.markers.is_active(Types.MarkerKind.COMBAT)
-				_swing_at = session.clock + (session.rng.randf_range(1.2, 1.7) if marked else session.rng.randf_range(2.4, 3.4))
-		return
 	player.look_toward(point, 0.2)
 	if player.role == Types.Role.DEAF and session.clock - _fight_since > 1.0:
 		session.request_combat_marker(player.role)
-	if player.role == Types.Role.MUTE and _fight_since == session.clock:
-		session.request_gesture(player.role, Types.Gesture.STOP)
+	if player.role == Types.Role.MUTE:
+		if _fight_since == session.clock:
+			session.request_gesture(player.role, Types.Gesture.STOP)
+			_lure_at = session.clock + session.rng.randf_range(2.5, 5.0)
+		if session.clock >= _lure_at and hunter.state == Hunter.State.CHASE and _throw_lure(point):
+			_lure_at = session.clock + 18.0
 	if hunter.state == Hunter.State.STAGGER and distance < 6.0:
 		if distance > 2.3:
 			_walk(point, false)
@@ -109,6 +108,96 @@ func _fight() -> void:
 		_retreat(point)
 	elif distance > 8.0:
 		_walk(point, false)
+
+
+## Бросает игрушку за спину монстру, чтобы он отвернулся от отряда.
+func _throw_lure(point: Vector3) -> bool:
+	var away: Vector3 = (point - player.global_position).normalized()
+	for reach: float in [5.0, 3.0]:
+		var spot: Vector3 = point + away * reach
+		if session.level.is_walkable(spot) and session.request_lure(player.role, spot):
+			return true
+	return false
+
+
+func _fight_as_blind() -> void:
+	var hunter: Hunter = session.hunter
+	var point: Vector3 = hunter.global_position
+	var visible: bool = session.level.has_line(player.global_position, point)
+	var commanded: bool = session.clock < _command_until
+	if commanded and _order == Types.Command.COME:
+		_walk(session.players[Types.Role.DEAF].global_position)
+		return
+	var spot: Vector3 = point + (player.global_position - point).normalized() * 2.0
+	if commanded:
+		spot = point + _ordered_side() * 2.0
+	elif human != Types.Role.DEAF and (hunter.is_distracted() or hunter.state == Hunter.State.STAGGER):
+		# Глухая-напарница подсказала слабое место.
+		spot = point + hunter.weak_direction() * 2.0
+	if not session.level.is_walkable(spot):
+		spot = point
+	if player.global_position.distance_to(spot) > 0.4 and (commanded or player.global_position.distance_to(point) > 2.1 or spot != point):
+		if visible:
+			_orbit(point, spot)
+		else:
+			_walk(point)
+	if not visible:
+		return
+	player.look_toward(point, 0.3)
+	if player.global_position.distance_to(point) > 2.8:
+		return
+	var ordered: bool = session.clock < _swing_ordered_until
+	if (ordered or session.clock >= _swing_at) and session.request_attack(player.role):
+		_swing_ordered_until = -1.0
+		# Без приказа и метки слепая бьёт неуверенно: наводка глухой ускоряет бой.
+		var marked: bool = session.markers.is_active(Types.MarkerKind.COMBAT)
+		_swing_at = session.clock + (session.rng.randf_range(1.3, 2.0) if marked else session.rng.randf_range(2.8, 4.0))
+
+
+## Идёт вокруг монстра, а не сквозь него.
+func _orbit(center: Vector3, spot: Vector3) -> void:
+	var from: Vector3 = player.global_position - center
+	var to: Vector3 = spot - center
+	var angle: float = from.signed_angle_to(to, Vector3.UP)
+	var next: Vector3 = center + from.normalized().rotated(Vector3.UP, clampf(angle, -0.6, 0.6)) * 2.0
+	if not session.level.is_walkable(next):
+		next = spot
+	var offset: Vector3 = next - player.global_position
+	offset.y = 0.0
+	if offset.length() > 0.2:
+		_steer(offset.normalized())
+
+
+## Стороны считаются так, как их видит глухая.
+func _ordered_side() -> Vector3:
+	var deaf: Player = session.players[Types.Role.DEAF]
+	var view: Vector3 = session.hunter.global_position - deaf.global_position
+	view.y = 0.0
+	view = view.normalized()
+	match _order:
+		Types.Command.LEFT:
+			return view.rotated(Vector3.UP, PI * 0.5)
+		Types.Command.RIGHT:
+			return view.rotated(Vector3.UP, -PI * 0.5)
+	return view
+
+
+func _on_command(command: Types.Command) -> void:
+	if player.role != Types.Role.BLIND:
+		return
+	match command:
+		Types.Command.ATTACK:
+			_swing_ordered_until = session.clock + 1.5
+		Types.Command.DODGE:
+			var from: Vector3 = session.hunter.global_position if session.hunter != null else player.global_position + player.forward()
+			session.request_dodge(player.role, player.global_position - from)
+		_:
+			_order = command
+			_command_until = session.clock + 4.0
+
+
+func _on_track(point: Vector3, _direction: Vector3, _age: float) -> void:
+	_last_track = point
 
 
 func _retreat(from: Vector3) -> void:
@@ -191,18 +280,16 @@ func _lead() -> void:
 		if session.clock >= _gesture_at:
 			_gesture_at = session.clock + 6.0
 			session.request_gesture(player.role, Types.Gesture.FORWARD)
-	elif session.match_state.phase == Types.Phase.HUNT:
-		_search_index = (_search_index + 1) % SEARCH_ORDER.size()
 
 
-## Куда команде идти дальше: осмотр комнат, предмет или выход.
+## Куда команде идти дальше: по следам монстра, к предмету или к выходу.
 func objective() -> Vector3:
 	match session.match_state.phase:
 		Types.Phase.LOOT:
 			return session.loot_position
 		Types.Phase.EVACUATION:
 			return session.level.room_center(LevelInfo.AIRLOCK)
-	return session.level.room_center(SEARCH_ORDER[_search_index])
+	return _last_track if _last_track != Vector3.INF else session.level.room_center(LevelInfo.ISOLATOR)
 
 
 func _walk(point: Vector3, turn: bool = true) -> void:
@@ -226,24 +313,43 @@ func _speak() -> void:
 	var sees_enemy: bool = hunter != null and hunter.is_alive() and hunter.is_fighting() \
 			and session.level.has_line(player.global_position, hunter.global_position)
 	if sees_enemy:
-		var side: String = relative_name(blind, hunter.global_position)
-		var distance: float = blind.global_position.distance_to(hunter.global_position)
-		if side == "прямо" and distance < 2.9:
-			_say("Бей!", 1.0)
-		elif side == "прямо":
-			_say("Цель прямо, метров %d!" % roundi(distance), 1.6)
-		else:
-			_say("Цель %s!" % {"направо": "справа", "налево": "слева", "назад": "сзади"}[side], 1.2)
+		_guide_attack(blind, hunter)
 		return
 	if human != Types.Role.BLIND:
 		return
 	var guide: Player = session.players[Types.Role.MUTE]
 	var goal: Vector3 = session.loot_position if session.has_loot() else guide.global_position
 	if session.has_loot() and blind.global_position.distance_to(goal) < Session.PICKUP_DISTANCE:
-		_say("Добыча у ног. Подбирай!", 3.0)
+		_say("Добыча у ног. Жми E!", 3.0)
 	elif blind.global_position.distance_to(goal) > 2.5:
 		var step: Vector3 = _agent.waypoint(blind.global_position, goal, session.clock)
-		_say("Иди %s." % relative_name(blind, step), 2.5)
+		EventBus.bot_pointed.emit(step)
+		_say("Иди %s." % relative_name(blind, step), 1.4)
+	elif not session.has_loot():
+		_say("Стой, мы рядом.", 3.0)
+
+
+## Ведёт слепую в бою: к слабому месту, когда монстр открыт, иначе прямо к нему.
+func _guide_attack(blind: Player, hunter: Hunter) -> void:
+	var point: Vector3 = hunter.global_position
+	var open: bool = hunter.is_distracted() or hunter.state == Hunter.State.STAGGER or hunter.target != Types.Role.BLIND
+	if open and not hunter.is_weak_from(blind.global_position) \
+			and session.level.is_walkable(point + hunter.weak_direction() * 2.0):
+		var spot: Vector3 = point + hunter.weak_direction() * 2.0
+		EventBus.bot_pointed.emit(spot)
+		_say("Он открыт! Обойди %s!" % {"прямо": "вперёд", "направо": "справа", "налево": "слева", "назад": "сзади"}[relative_name(blind, spot)], 0.9)
+		return
+	EventBus.bot_pointed.emit(point)
+	var side: String = relative_name(blind, point)
+	var distance: float = blind.global_position.distance_to(point)
+	if side != "прямо":
+		_say("Он %s! Повернись!" % {"направо": "справа", "налево": "слева", "назад": "сзади"}[side], 0.9)
+	elif distance > 2.8:
+		_say("Он прямо, %d шага!" % roundi(distance / 0.9), 0.9)
+	elif hunter.is_weak_from(blind.global_position):
+		_say("Слабое место! БЕЙ!", 0.8)
+	else:
+		_say("Бей!", 0.9)
 
 
 func _say(text: String, pause: float) -> void:
@@ -261,21 +367,26 @@ func _on_windup(_id: int, target: Types.Role, duration: float) -> void:
 	if not is_inside_tree():
 		return
 	if player.role == Types.Role.DEAF and target == Types.Role.BLIND and human != Types.Role.DEAF:
-		# Предупреждение приходит так, чтобы человек успел среагировать.
-		_say_dodge(duration * 0.5)
+		# На реакцию человека закладывается 0,2 с сверх окна доджа.
+		var window: float = session.stats.get_value(target, &"dodge_window")
+		_say_dodge(duration - window - 0.2)
 	if target != player.role:
 		return
-	var chance: float = 0.75 if player.role == Types.Role.BLIND else 0.6
+	var chance: float = 0.6
+	if player.role == Types.Role.BLIND and human == Types.Role.DEAF:
+		# За слепую отвечает команда человека: сама она почти не успевает.
+		chance = 0.15
 	if session.rng.randf() < chance:
 		var window: float = session.stats.get_value(player.role, &"dodge_window")
 		_dodge_at = session.clock + duration - window * 0.5
 
 
 func _say_dodge(delay: float) -> void:
-	_speak_at = session.clock + delay + 0.8
+	_speak_at = session.clock + delay + 1.0
+	EventBus.bot_spoke.emit(player.role, "Замах! Готовься…")
 	await get_tree().create_timer(delay, false, true).timeout
 	if session.hunter != null and session.hunter.state == Hunter.State.WINDUP:
-		EventBus.bot_spoke.emit(player.role, "ДОДЖ НАЗАД!")
+		EventBus.bot_spoke.emit(player.role, "ДОДЖ!")
 
 
 func _on_gesture(gesture: Types.Gesture) -> void:
@@ -305,8 +416,6 @@ func _on_phase_changed(_from: Types.Phase, to: Types.Phase) -> void:
 	_loot_since = -1.0
 	_vote_round = 0
 	_dodge_at = INF
-	if to == Types.Phase.HUNT and session.match_state.kills > 0:
-		_search_index = 1
 
 
 ## Боты ждут голоса человека, и один из них его поддерживает: решает игрок.

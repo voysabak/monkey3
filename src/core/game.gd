@@ -11,6 +11,7 @@ var bots: Array[BotBrain] = []
 var human: HumanControl
 var hud: Hud
 var map: MapView
+var hearing: HearingView
 var notes: NotesPanel
 var vote: VotePanel
 var message: MessagePanel
@@ -39,6 +40,8 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 		bot.setup(player, role)
 		bots.append(bot)
 	session.add_child(LootModel.create(session))
+	session.add_child(LureModel.create(session))
+	session.add_child(TrackTrail.create(session))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
@@ -46,6 +49,11 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 		_setup_human()
 	EventBus.phase_changed.connect(_on_phase)
 	session.match_state.start()
+	if human != null and role not in GameSettings.briefed:
+		GameSettings.briefed.append(role)
+		get_tree().paused = true
+		message.show_briefing(role)
+		_refresh_mouse()
 
 
 func _setup_human() -> void:
@@ -63,9 +71,12 @@ func _setup_human() -> void:
 	vote = VotePanel.new()
 	message = MessagePanel.new()
 	message.visible = false
-	for screen: Control in [hud, map, vote, notes, message]:
+	hearing = HearingView.new()
+	hearing.process_mode = Node.PROCESS_MODE_PAUSABLE
+	for screen: Control in [hearing, hud, map, vote, notes, message]:
 		layer.add_child(screen)
 	hud.setup(session, human)
+	hearing.setup(session, human.player)
 	map.setup(session)
 	notes.setup(session, human_role)
 	vote.setup(session, human_role)

@@ -10,6 +10,9 @@ static func create() -> Session:
 	(Engine.get_main_loop() as SceneTree).root.add_child(session)
 	session.setup()
 	session.match_state.start()
+	# face() ставит игрока за спину монстру; слабое место держим сбоку, чтобы урон был обычным.
+	session.hunter.weak_side = Types.Side.LEFT
+	session.hunter._weak_until = INF
 	return session
 
 

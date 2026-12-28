@@ -18,3 +18,6 @@ echo_radius = 0.0
 upgrade_stat = &"marker_cooldown"
 upgrade_step = -2.0
 upgrade_limit = 9.0
+lure_duration = 4.5
+lure_cooldown = 14.0
+lure_hearing = 20.0

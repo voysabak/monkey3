@@ -3,9 +3,19 @@ extends Control
 ## Ролевой HUD: здоровье, цель, перезарядки, метки, реплики напарницы.
 
 const CONTROLS: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "ЛКМ удар · Пробел додж · Q зелёная метка · M карта · E взять · N записки",
+	Types.Role.MUTE: "ЛКМ удар · ПКМ бросить игрушку · Пробел додж · Q зелёная метка · M карта · E взять · N записки",
 	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять · N записки",
 	Types.Role.BLIND: "ЛКМ удар · Пробел додж · E взять · N записки",
+}
+const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне"
+const COMMAND_WORDS: Dictionary[Types.Command, String] = {
+	Types.Command.ATTACK: "Бей!", Types.Command.DODGE: "Додж!", Types.Command.LEFT: "Заходи слева!",
+	Types.Command.RIGHT: "Заходи справа!", Types.Command.BEHIND: "Заходи сзади!", Types.Command.COME: "Ко мне!",
+}
+const HUNT_TEXT: Dictionary[Types.Role, String] = {
+	Types.Role.MUTE: "Идите по светящимся следам монстра",
+	Types.Role.DEAF: "Идите за немой, в бою командуйте слепой",
+	Types.Role.BLIND: "Идите по голубой стрелке, бейте по команде",
 }
 const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 назад   5 стоп   6 за мной"
 const REASONS: Dictionary[StringName, String] = {
@@ -35,6 +45,11 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 	EventBus.bot_spoke.connect(_on_speech)
 	EventBus.player_attacked.connect(_on_attack)
 	EventBus.enemy_attack_resolved.connect(_on_enemy_attack)
+	EventBus.command_given.connect(func(command: Types.Command) -> void:
+		_speech = COMMAND_WORDS[command]
+		_speech_until = session.clock + 1.2)
+	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("В слабое место! Урон ×2", 1.4))
+	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
 	EventBus.phase_changed.connect(_on_phase)
 	EventBus.note_updated.connect(_on_note)
 	EventBus.upgrade_applied.connect(_on_upgrade)
@@ -62,8 +77,23 @@ func _on_attack(role: Types.Role, hit: bool) -> void:
 func _on_enemy_attack(_id: int, target: Types.Role, avoided: bool) -> void:
 	if not avoided:
 		_hurt = 1.0 if target == _role else 0.4
+		if target == _role:
+			_explain_hit()
 	elif target == _role:
 		notice("Уклонение!", 1.0)
+
+
+## Почему удар прошёл: без этого тайминг доджа не выучить.
+func _explain_hit() -> void:
+	var ago: float = human.player.seconds_since_dodge()
+	if ago < 1.2 and ago > session.stats.get_value(_role, &"dodge_window"):
+		notice("Слишком рано! Уклоняйтесь в последний миг", 2.0)
+	elif ago <= 1.2:
+		notice("Рывок был прямо на монстра", 2.0)
+	elif _role == Types.Role.BLIND:
+		notice("Удар! Пробел — когда кольцо зелёное", 2.0)
+	else:
+		notice("Удар! Пробел — перед самым ударом", 2.0)
 
 
 func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
@@ -125,6 +155,8 @@ func _draw() -> void:
 	_text(Vector2(middle.x, bottom), CONTROLS[_role], 16, UiKit.DIM)
 	if _role == Types.Role.MUTE:
 		_text(Vector2(middle.x, bottom - 26), "Жесты:  " + GESTURES, 17, Types.ROLE_COLORS[_role])
+	elif _role == Types.Role.DEAF:
+		_text(Vector2(middle.x, bottom - 26), "Команды слепой:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
 
@@ -146,7 +178,7 @@ func _draw_objective() -> void:
 	var text: String = ""
 	match state.phase:
 		Types.Phase.HUNT:
-			text = "Найдите и убейте монстра  %d / %d" % [state.kills + 1, state.rules.enemy_count]
+			text = "%s  %d / %d" % [HUNT_TEXT[_role], state.kills + 1, state.rules.enemy_count]
 		Types.Phase.LOOT:
 			text = "Подберите добычу"
 		Types.Phase.VOTING:
@@ -179,6 +211,8 @@ func _draw_cooldowns() -> void:
 	var kind: Types.MarkerKind = Types.MarkerKind.ROUTE if _role == Types.Role.MUTE else Types.MarkerKind.COMBAT
 	_dial(spot - Vector2(184, 0), "Метка", session.markers.cooldown_left(kind), session.stats.get_value(_role, &"marker_cooldown"),
 			UiKit.ROUTE if _role == Types.Role.MUTE else UiKit.COMBAT)
+	if _role == Types.Role.MUTE:
+		_dial(spot - Vector2(276, 0), "Игрушка", session.lure.cooldown_left(), session.stats.get_value(_role, &"lure_cooldown"), Color(1, 0.8, 0.3))
 
 
 func _dial(center: Vector2, title: String, left: float, total: float, color: Color) -> void:

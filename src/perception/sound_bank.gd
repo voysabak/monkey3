@@ -49,6 +49,10 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _render(0.9, func(t: float, _n: float) -> float: return sin(TAU * [523.0, 659.0, 784.0, 1047.0][mini(3, int(t / 0.13))] * t) * exp(-maxf(0.0, t - 0.4) * 6.0) * 0.4)
 		&"chatter":
 			return _render(0.28, func(t: float, n: float) -> float: return _voice(t, 340.0 + 170.0 * signf(sin(TAU * 7.0 * t)), n * 0.3) * sin(PI * t / 0.28) * 0.5)
+		&"cymbal":
+			return _render(0.22, func(t: float, n: float) -> float: return (n + sin(TAU * 1870.0 * t) * 0.3 + sin(TAU * 2630.0 * t) * 0.25) * exp(-t * 17.0) * 0.8)
+		&"critical":
+			return _render(0.5, func(t: float, n: float) -> float: return (signf(sin(TAU * (240.0 - 260.0 * t) * t)) * 0.5 + n) * exp(-t * 8.0))
 		&"note":
 			return _render(0.3, func(t: float, n: float) -> float: return n * (0.3 + 0.7 * absf(sin(t * 60.0))) * exp(-t * 9.0) * 0.4)
 		&"ambience":

@@ -6,6 +6,8 @@ const PATH: String = "user://settings.cfg"
 
 static var mouse_sensitivity: float = 1.0
 static var volume: float = 0.8
+## Роли, для которых подсказка уже показана в этом запуске.
+static var briefed: Array[Types.Role] = []
 
 
 static func load_file() -> void:

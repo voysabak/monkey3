@@ -8,7 +8,7 @@ func test_damage_by_role() -> void:
 		var session: Session = TestWorld.create()
 		TestWorld.face(session, role, 2.5)
 		check(session.request_attack(role), "удар разрешён")
-		check_equal(500 - session.hunter.health, expected[role], "урон без метки " + Types.ROLE_NAMES[role])
+		check_equal(1000 - session.hunter.health, expected[role], "урон без метки " + Types.ROLE_NAMES[role])
 		check(not session.request_attack(role), "КД удара")
 		TestWorld.destroy(session)
 
@@ -17,12 +17,12 @@ func test_attack_needs_distance_direction_and_line() -> void:
 	var session: Session = TestWorld.create()
 	var blind: Player = TestWorld.face(session, Types.Role.BLIND, 3.0)
 	session.request_attack(Types.Role.BLIND)
-	check_equal(session.hunter.health, 500, "дальше 2,9 м не достаёт")
+	check_equal(session.hunter.health, 1000, "дальше 2,9 м не достаёт")
 	session.clock += 2.0
 	TestWorld.face(session, Types.Role.BLIND, 2.0)
 	blind.yaw += PI
 	session.request_attack(Types.Role.BLIND)
-	check_equal(session.hunter.health, 500, "спиной не попадает")
+	check_equal(session.hunter.health, 1000, "спиной не попадает")
 	session.clock += 2.0
 	# Изолятор и коридор под ним: между точками угол стены.
 	session.hunter.global_position = Vector3(26.6, 0, 13.4)
@@ -30,19 +30,19 @@ func test_attack_needs_distance_direction_and_line() -> void:
 	blind.look_toward(session.hunter.global_position)
 	check(blind.global_position.distance_to(session.hunter.global_position) < 2.9, "дистанция подходит")
 	session.request_attack(Types.Role.BLIND)
-	check_equal(session.hunter.health, 500, "через угол стены не попадает")
+	check_equal(session.hunter.health, 1000, "через угол стены не попадает")
 	TestWorld.destroy(session)
 
 
-func test_blind_kills_in_five_hits() -> void:
+func test_blind_kills_in_ten_plain_hits() -> void:
 	var session: Session = TestWorld.create()
 	TestWorld.face(session, Types.Role.BLIND, 2.0)
-	for index: int in 4:
+	for index: int in 9:
 		session.request_attack(Types.Role.BLIND)
 		session.clock += 1.01
-	check(session.hunter.is_alive(), "после 4 ударов жив")
+	check(session.hunter.is_alive(), "после 9 ударов жив")
 	session.request_attack(Types.Role.BLIND)
-	check(not session.hunter.is_alive(), "после 5 ударов мёртв")
+	check(not session.hunter.is_alive(), "после 10 ударов мёртв")
 	TestWorld.destroy(session)
 
 
@@ -102,3 +102,25 @@ func test_dodge_in_time_saves_and_late_does_not() -> void:
 			await TestWorld.step(0.01)
 		check_equal(session.match_state.team_health, case[1], "додж за %s с до удара" % case[0])
 		TestWorld.destroy(session)
+
+
+func test_weak_spot_doubles_damage_and_moves() -> void:
+	for side: Types.Side in [Types.Side.LEFT, Types.Side.RIGHT, Types.Side.BACK]:
+		var session: Session = TestWorld.create()
+		var hunter: Hunter = session.hunter
+		hunter.weak_side = side
+		var blind: Player = session.players[Types.Role.BLIND]
+		blind.global_position = hunter.global_position + hunter.weak_direction() * 2.0
+		blind.look_toward(hunter.global_position)
+		session.request_attack(Types.Role.BLIND)
+		check_equal(hunter.health, 800, "двойной урон, сторона %d" % side)
+		check(hunter.weak_side != side, "слабое место сместилось")
+		TestWorld.destroy(session)
+
+
+func test_front_is_never_weak() -> void:
+	var session: Session = TestWorld.create()
+	for side: Types.Side in [Types.Side.LEFT, Types.Side.RIGHT, Types.Side.BACK]:
+		session.hunter.weak_side = side
+		check(not session.hunter.is_weak_from(session.hunter.global_position + session.hunter.facing() * 2.0), "в лоб обычный урон")
+	TestWorld.destroy(session)

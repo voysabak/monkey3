@@ -7,11 +7,40 @@ signal menu_requested
 signal resume_requested
 
 
+const BRIEFING: Dictionary[Types.Role, Array] = {
+	Types.Role.MUTE: ["Вы — следопыт и ведёте отряд",
+		"Светящиеся следы монстра видите только вы. Когти смотрят туда, куда он ушёл, яркие следы свежее.",
+		"Напарники идут за вами. Остановить их — 5, позвать — 6. Карта — M.",
+		"В бою бросьте игрушку (ПКМ) за спину монстру: он отвернётся, и слепая ударит в слабое место."],
+	Types.Role.DEAF: ["Вы — командир боя",
+		"Звука нет: следите глазами. Дорогу показывает немая.",
+		"Голубое пятно на монстре — слабое место, его видите только вы. Удар туда вдвое сильнее.",
+		"Слепая слушается вас: 3, 4, 5 — с какой стороны зайти, 1 — бей.",
+		"Монстр замахнулся на слепую? Нажмите 2, когда кольцо станет зелёным. Сама она почти не уклоняется."],
+	Types.Role.BLIND: ["Вы — боец",
+		"Глаз у вас нет. Каждые несколько секунд эхо на миг рисует стены.",
+		"Голубая стрелка — куда зовёт глухая. Идите по ней: вверх — вперёд, вниз — назад.",
+		"Цветные дуги — звуки. Красная — монстр: повернитесь так, чтобы она была сверху, и бейте.",
+		"Замах — это кольцо. Оно сжимается: ждите, пока станет зелёным, и жмите пробел."],
+}
+
+
+func show_briefing(role: Types.Role) -> void:
+	var content: VBoxContainer = _reset()
+	content.custom_minimum_size.x = 760
+	var lines: Array = BRIEFING[role]
+	UiKit.label(content, lines[0] as String, 34, Types.ROLE_COLORS[role])
+	for index: int in range(1, lines.size()):
+		UiKit.label(content, "%d.  %s" % [index, lines[index]], 21).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.button(content, "Понятно, начинаем", func() -> void: resume_requested.emit())
+
+
 func show_pause(role: Types.Role) -> void:
 	var content: VBoxContainer = _reset()
 	UiKit.label(content, "Пауза", 34).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.settings(content, role)
 	UiKit.button(content, "Продолжить", func() -> void: resume_requested.emit())
+	UiKit.button(content, "Как играть", func() -> void: show_briefing(role))
 	UiKit.button(content, "Начать заново", func() -> void: retry_requested.emit())
 	UiKit.button(content, "В меню", func() -> void: menu_requested.emit())
 

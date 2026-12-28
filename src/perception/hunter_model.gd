@@ -11,6 +11,7 @@ var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _eyes: Array[MeshInstance3D] = []
 var _jaw: MeshInstance3D
+var _weak: Node3D = Node3D.new()
 var _glow: OmniLight3D = OmniLight3D.new()
 var _walk: float = 0.0
 var _flinch: float = 0.0
@@ -23,6 +24,7 @@ static func create(hunter: Hunter) -> HunterModel:
 	model._hunter = hunter
 	model._build()
 	Shapes.set_layer(model, Types.LAYER_ACTORS)
+	model._build_weak_spot()
 	EventBus.enemy_damaged.connect(model._on_damaged)
 	EventBus.enemy_attack_resolved.connect(model._on_attack)
 	return model
@@ -80,7 +82,31 @@ func _build() -> void:
 	add_child(_glow)
 
 
+## Пульсирующая рана на открытом боку. Рисуется поверх тела, но только для глухой.
+func _build_weak_spot() -> void:
+	add_child(_weak)
+	for size: float in [0.62, 0.34]:
+		var part: MeshInstance3D = Shapes.ball(_weak, Vector3.ONE * size, Vector3.ZERO, Color(0.2, 1.0, 1.0))
+		var material: StandardMaterial3D = part.material_override
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.no_depth_test = true
+		material.albedo_color = Color(0.1, 0.95, 1.0, 0.4) if size > 0.5 else Color(0.9, 1.0, 1.0, 0.95)
+	Shapes.set_layer(_weak, Types.LAYER_WEAK_SPOT)
+
+
+func _update_weak_spot() -> void:
+	# Рана рисуется поверх тела, поэтому за стеной её надо прятать самим.
+	_weak.visible = _hunter.is_alive() and _hunter.is_seen_by(Types.Role.DEAF)
+	var spots: Dictionary[Types.Side, Vector3] = {
+		Types.Side.LEFT: Vector3(-0.95, 1.4, 0), Types.Side.RIGHT: Vector3(0.95, 1.4, 0), Types.Side.BACK: Vector3(0, 1.5, 0.95),
+	}
+	_weak.position = spots[_hunter.weak_side]
+	_weak.scale = Vector3.ONE * (1.0 + 0.2 * sin(Time.get_ticks_msec() * 0.009))
+
+
 func _process(delta: float) -> void:
+	_update_weak_spot()
 	_flinch = maxf(0.0, _flinch - delta * 4.0)
 	_slam = maxf(0.0, _slam - delta * 2.0)
 	if not _hunter.is_alive():
@@ -104,6 +130,6 @@ func _process(delta: float) -> void:
 		_arms[index].rotation.x = maxf(raised, _slam * 0.9) + sin(_walk) * 0.4 * -side * stride * (1.0 - rage)
 		_arms[index].rotation.z = side * (0.12 + rage * 0.35)
 	_jaw.position.y = 1.8 - rage * 0.28 - absf(sin(_walk * 0.5)) * 0.04
-	_glow.light_energy = 0.3 + rage * 5.0
+	_glow.light_energy = (1.6 if _hunter.enraged else 0.3) + rage * 5.0
 	for eye: MeshInstance3D in _eyes:
-		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = 1.6 + rage * 8.0
+		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = (4.0 if _hunter.enraged else 1.6) + rage * 8.0

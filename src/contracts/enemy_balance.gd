@@ -18,3 +18,11 @@ extends Resource
 @export var strike_arc: float
 @export var stagger_duration: float
 @export var forget_after: float
+@export var critical_multiplier: float
+@export var weak_spot_seconds: float
+## Промах монстра открывает его дольше обычного: награда за додж.
+@export var miss_stagger: float
+## Ниже этой доли здоровья монстр в ярости.
+@export var rage_health: float
+@export var rage_attack_pause: float
+@export var rage_speed: float

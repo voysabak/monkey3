@@ -56,8 +56,13 @@ func _autoplay(arguments: PackedStringArray) -> void:
 	_game = Game.new()
 	add_child(_game)
 	_game.start(Types.Role.NONE, random_seed)
+	var tally: Dictionary[String, int] = {"attacks": 0, "dodged": 0, "crits": 0}
+	EventBus.enemy_attack_resolved.connect(func(_id: int, _target: Types.Role, avoided: bool) -> void:
+		tally["attacks"] += 1
+		tally["dodged"] += int(avoided))
+	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: tally["crits"] += 1)
 	EventBus.match_ended.connect(func(victory: bool, reason: StringName) -> void:
 		var state: MatchState = _game.session.match_state
-		print("MATCH seed=%d victory=%s reason=%s kills=%d health=%d clock=%.0f" % [
-			random_seed, victory, reason, state.kills, state.team_health, _game.session.clock])
+		print("MATCH seed=%d victory=%s reason=%s kills=%d health=%d clock=%.0f %s" % [
+			random_seed, victory, reason, state.kills, state.team_health, _game.session.clock, tally])
 		get_tree().quit(0))

@@ -23,6 +23,9 @@ func _play(role: Types.Role) -> void:
 	await _press_button("Играть", role - 1)
 	var game: Game = _main.get("_game")
 	_check(game != null and game.human_role == role, title + ": матч начался")
+	_check(get_tree().paused and game.message.visible, title + ": подсказка перед матчем")
+	await _press_button("Понятно, начинаем")
+	_check(not get_tree().paused, title + ": матч пошёл")
 	var me: Player = game.session.players[role]
 	var before: Vector3 = me.global_position
 	_hold(KEY_W, true)
@@ -47,6 +50,12 @@ func _play(role: Types.Role) -> void:
 		me.pitch = -0.3
 		await _tap(KEY_Q)
 		_check(game.session.markers.is_active(Types.MarkerKind.ROUTE), "Q ставит зелёную метку")
+	if role == Types.Role.MUTE:
+		await _tap(KEY_R)
+		_check(game.session.lure.is_active(), "R бросает игрушку")
+	elif role == Types.Role.DEAF:
+		await _tap(KEY_2)
+		_check(game.session.players[Types.Role.BLIND].dodge_cooldown_left() > 0.0, "команда 2: слепая уклоняется")
 	await _notes(game, role)
 	await _pause(game, title)
 	await _win(game, role, title)
@@ -82,7 +91,7 @@ func _win(game: Game, role: Types.Role, title: String) -> void:
 	var session: Session = game.session
 	var me: Player = session.players[role]
 	for number: int in 3:
-		session.hunter.receive_hit(Types.Role.BLIND, 500)
+		session.hunter.receive_hit(Types.Role.BLIND, 5000)
 		me.global_position = session.loot_position
 		await _tap(KEY_E)
 		_check(game.vote.visible, title + ": голосование открылось")

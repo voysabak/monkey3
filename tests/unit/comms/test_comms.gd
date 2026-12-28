@@ -92,3 +92,19 @@ func test_notes() -> void:
 	check(not notes.reply(M, 1, "ещё"), "второй ответ нельзя")
 	check_equal(notes.visible_to(D)[0].answer, "слева монстр", "глухая читает")
 	check_equal(notes.visible_to(D).size(), 1, "без дублей")
+
+
+func test_commands_only_deaf() -> void:
+	var session: Session = TestWorld.create()
+	check(session.request_command(D, Types.Command.ATTACK), "глухая командует")
+	check(not session.request_command(M, Types.Command.ATTACK), "немая нет")
+	check(not session.request_command(B, Types.Command.ATTACK), "слепая нет")
+	TestWorld.destroy(session)
+
+
+func test_secret_layers() -> void:
+	check(Types.CAMERA_MASKS[M] & Types.LAYER_TRACKS != 0, "немая видит следы")
+	check(Types.CAMERA_MASKS[D] & Types.LAYER_TRACKS == 0, "глухая не видит следов")
+	check(Types.CAMERA_MASKS[D] & Types.LAYER_WEAK_SPOT != 0, "глухая видит слабое место")
+	check(Types.CAMERA_MASKS[M] & Types.LAYER_WEAK_SPOT == 0, "немая не видит слабого места")
+	check_equal(Types.CAMERA_MASKS[B], Types.LAYER_WORLD, "слепая видит только стены")

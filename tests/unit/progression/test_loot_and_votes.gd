@@ -41,7 +41,7 @@ func test_three_votes_required() -> void:
 	check_equal(session.stats.get_level(M), 0, "остальным нет")
 	check_equal(session.stats.get_value(B, &"attack_damage"), 120.0, "урон вырос")
 	check_equal(session.stats.get_value(M, &"attack_damage"), 20.0, "урон немой прежний")
-	check_equal(session.hunter.health, 500, "HP нового монстра прежние")
+	check_equal(session.hunter.health, 1000, "HP нового монстра прежние")
 	TestWorld.destroy(session)
 
 

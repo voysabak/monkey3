@@ -5,6 +5,10 @@ extends RefCounted
 enum Role { NONE, MUTE, DEAF, BLIND }
 enum Phase { LOBBY, HUNT, LOOT, VOTING, EVACUATION, RESULT }
 enum Gesture { LEFT, RIGHT, FORWARD, BACK, STOP, FOLLOW }
+## Голосовые команды глухой слепой. Стороны — как их видит сама глухая.
+enum Command { ATTACK, DODGE, LEFT, RIGHT, BEHIND, COME }
+## Бок монстра, где открыто слабое место.
+enum Side { LEFT, RIGHT, BACK }
 enum MarkerKind { ROUTE, COMBAT }
 
 const PLAYABLE_ROLES: Array[Role] = [Role.MUTE, Role.DEAF, Role.BLIND]
@@ -20,3 +24,11 @@ const ROLE_COLORS: Dictionary[Role, Color] = {
 ## Слои видимости: слепая рисует только WORLD.
 const LAYER_WORLD: int = 1
 const LAYER_ACTORS: int = 2
+## Следы монстра видит только немая, слабое место — только глухая.
+const LAYER_TRACKS: int = 4
+const LAYER_WEAK_SPOT: int = 8
+const CAMERA_MASKS: Dictionary[Role, int] = {
+	Role.MUTE: LAYER_WORLD | LAYER_ACTORS | LAYER_TRACKS,
+	Role.DEAF: LAYER_WORLD | LAYER_ACTORS | LAYER_WEAK_SPOT,
+	Role.BLIND: LAYER_WORLD,
+}

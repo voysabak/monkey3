@@ -13,6 +13,7 @@ var stats: RoleStats = RoleStats.new()
 var votes: VoteService = VoteService.new()
 var notes: NoteService = NoteService.new()
 var markers: MarkerService
+var lure: Lure
 var match_state: MatchState
 var players: Dictionary[Types.Role, Player] = {}
 var hunter: Hunter
@@ -23,6 +24,7 @@ var _next_echo: float = 1.0
 
 func setup() -> void:
 	markers = MarkerService.new(self)
+	lure = Lure.new(self)
 	match_state = MatchState.new(self)
 	add_child(LevelBuilder.build(level))
 	var spawn: Vector3 = level.room_center(LevelInfo.AIRLOCK)
@@ -62,6 +64,14 @@ func spawn_hunter(number: int) -> void:
 	hunter.setup(self, number, level.room_center(room))
 	hunter.name = "Hunter%d" % number
 	add_child(hunter)
+	_old_tracks(hunter.global_position)
+
+
+## Монстр уже ходил здесь: старый след ведёт от узла к месту появления.
+func _old_tracks(spawn: Vector3) -> void:
+	var path: Array[Vector3] = level.find_path(level.room_center(LevelInfo.HUB) + Vector3(0, 0, 4.0), spawn)
+	for index: int in range(1, path.size()):
+		EventBus.track_left.emit(path[index], path[index] - path[index - 1], (path.size() - index) * 0.8)
 
 
 func spawn_loot(id: int, point: Vector3) -> void:
@@ -92,6 +102,17 @@ func request_gesture(role: Types.Role, gesture: Types.Gesture) -> bool:
 	players[role].gesture = gesture
 	players[role].gesture_until = clock + GESTURE_SECONDS
 	EventBus.gesture_shown.emit(gesture)
+	return true
+
+
+func request_lure(role: Types.Role, point: Vector3) -> bool:
+	return _can_act() and lure.throw(role, point)
+
+
+func request_command(role: Types.Role, command: Types.Command) -> bool:
+	if not _can_act() or role != Types.Role.DEAF:
+		return false
+	EventBus.command_given.emit(command)
 	return true
 
 

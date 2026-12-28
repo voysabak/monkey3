@@ -9,6 +9,8 @@ var _human: Types.Role
 var _steps: Dictionary[Node3D, float] = {}
 var _growl: AudioStreamPlayer3D
 var _loot: AudioStreamPlayer3D
+var _next_growl: float = 0.0
+var _next_cymbal: float = 0.0
 var _next_beep: Dictionary[Types.MarkerKind, float] = {}
 
 
@@ -42,6 +44,10 @@ func _connect_events() -> void:
 		_play(&"slam", _session.hunter.global_position, 4.0)
 		if not avoided:
 			_at_player(&"hurt", target))
+	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void:
+		_play(&"critical", _session.hunter.global_position, 5.0))
+	EventBus.enemy_enraged.connect(func(_id: int) -> void:
+		_play(&"death", _session.hunter.global_position, 8.0))
 	EventBus.enemy_died.connect(func(_id: int, point: Vector3) -> void: _play(&"death", point, 6.0))
 	EventBus.upgrade_applied.connect(func(role: Types.Role) -> void: _at_player(&"upgrade", role))
 	EventBus.bot_spoke.connect(func(role: Types.Role, _text: String) -> void: _at_player(&"chatter", role))
@@ -53,26 +59,34 @@ func _connect_events() -> void:
 
 func _physics_process(_delta: float) -> void:
 	for player: Player in _session.players.values():
-		_track_steps(player, player.velocity, &"step", -4.0)
+		_track_steps(player, player.velocity, &"step", -4.0, StringName(str(player.role)))
 	var hunter: Hunter = _session.hunter
 	var alive: bool = hunter != null and hunter.is_alive() and _session.is_running()
 	if alive:
-		_track_steps(hunter, hunter.velocity, &"stomp", 5.0)
+		_track_steps(hunter, hunter.velocity, &"stomp", 5.0, &"hunter")
+		if _session.clock >= _next_growl:
+			_next_growl = _session.clock + 1.6
+			EventBus.noise_made.emit(&"hunter", hunter.global_position, 0.6)
 		_growl.global_position = hunter.global_position + Vector3.UP * 1.8
 	_toggle(_growl, alive)
 	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
 	_toggle(_loot, _session.has_loot())
+	if _session.lure.is_active() and _session.clock >= _next_cymbal:
+		_next_cymbal = _session.clock + 0.225
+		_play(&"cymbal", _session.lure.position, 0.0)
+		EventBus.noise_made.emit(&"lure", _session.lure.position, 0.8)
 	for kind: Types.MarkerKind in Types.MarkerKind.values():
 		if _session.markers.is_active(kind) and _session.clock >= _next_beep.get(kind, 0.0):
 			_next_beep[kind] = _session.clock + (0.9 if kind == Types.MarkerKind.ROUTE else 0.5)
 			_play(&"route" if kind == Types.MarkerKind.ROUTE else &"combat", _session.markers.positions[kind], 2.0)
 
 
-func _track_steps(body: Node3D, velocity: Vector3, id: StringName, volume: float) -> void:
+func _track_steps(body: Node3D, velocity: Vector3, id: StringName, volume: float, source: StringName) -> void:
 	_steps[body] = _steps.get(body, 0.0) + velocity.length() * get_physics_process_delta_time()
 	if _steps[body] >= STEP_LENGTH:
 		_steps[body] = 0.0
 		_play(id, body.global_position, volume)
+		EventBus.noise_made.emit(source, body.global_position, 1.0)
 
 
 func _toggle(player: AudioStreamPlayer3D, on: bool) -> void:

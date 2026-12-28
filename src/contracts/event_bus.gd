@@ -22,7 +22,15 @@ signal vote_updated(voted: Array[Types.Role])
 signal vote_finished(winner: Types.Role)
 signal upgrade_applied(role: Types.Role)
 signal match_ended(victory: bool, reason: StringName)
-signal dodge_failed(role: Types.Role)
+signal enemy_critical(enemy_id: int, by: Types.Role)
+signal enemy_enraged(enemy_id: int)
+signal track_left(point: Vector3, direction: Vector3, age: float)
+signal lure_thrown(point: Vector3, duration: float)
+signal command_given(command: Types.Command)
+## Звук, который слепая ощущает как направление. source: роль, «hunter», «lure».
+signal noise_made(source: StringName, point: Vector3, loudness: float)
+## Глухая-напарница указывает слепой точку вместе с репликой.
+signal bot_pointed(point: Vector3)
 signal echo_pulsed(origin: Vector3)
 ## Реплика глухой-напарницы: замена голосового чата в игре с ботами.
 signal bot_spoke(role: Types.Role, text: String)

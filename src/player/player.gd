@@ -62,6 +62,10 @@ func can_see(point: Vector3, distance: float, arc: float) -> bool:
 			and session.level.has_line(global_position, point)
 
 
+func seconds_since_dodge() -> float:
+	return session.clock - _dodge_started
+
+
 func attack() -> bool:
 	if attack_cooldown_left() > 0.0:
 		return false
@@ -71,7 +75,7 @@ func attack() -> bool:
 			hunter.global_position, session.stats.get_value(role, &"attack_range"),
 			session.stats.get_value(role, &"attack_arc"))
 	if hit:
-		hunter.receive_hit(role, int(session.stats.get_value(role, &"attack_damage")))
+		hunter.take_attack(role, int(session.stats.get_value(role, &"attack_damage")), global_position)
 	EventBus.player_attacked.emit(role, hit)
 	return true
 

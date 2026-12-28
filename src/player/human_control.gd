@@ -11,6 +11,11 @@ const GESTURE_KEYS: Dictionary[Key, Types.Gesture] = {
 	KEY_4: Types.Gesture.BACK, KEY_5: Types.Gesture.STOP, KEY_6: Types.Gesture.FOLLOW,
 }
 
+const COMMAND_KEYS: Dictionary[Key, Types.Command] = {
+	KEY_1: Types.Command.ATTACK, KEY_2: Types.Command.DODGE, KEY_3: Types.Command.LEFT,
+	KEY_4: Types.Command.RIGHT, KEY_5: Types.Command.BEHIND, KEY_6: Types.Command.COME,
+}
+
 var player: Player
 var camera: Camera3D = Camera3D.new()
 ## Открыт экран с мышью: ходить и бить нельзя.
@@ -25,9 +30,8 @@ func setup(new_player: Player) -> void:
 	camera.fov = 80.0
 	camera.near = 0.05
 	camera.far = 80.0
-	if player.role == Types.Role.BLIND:
-		camera.cull_mask = Types.LAYER_WORLD
-	else:
+	camera.cull_mask = Types.CAMERA_MASKS[player.role]
+	if player.role != Types.Role.BLIND:
 		camera.add_child(ViewArms.create(player))
 	player.add_child(camera)
 	camera.make_current()
@@ -64,6 +68,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.is_pressed() and not ui_open:
 		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			player.session.request_attack(player.role)
+		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			_throw_lure()
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 		_key((event as InputEventKey).physical_keycode)
 
@@ -83,8 +89,17 @@ func _key(key: Key) -> void:
 		player.session.request_pickup(player.role)
 	elif key == KEY_Q:
 		_place_marker()
-	elif GESTURE_KEYS.has(key):
+	elif key == KEY_R:
+		_throw_lure()
+	elif player.role == Types.Role.MUTE and GESTURE_KEYS.has(key):
 		player.session.request_gesture(player.role, GESTURE_KEYS[key])
+	elif player.role == Types.Role.DEAF and COMMAND_KEYS.has(key):
+		player.session.request_command(player.role, COMMAND_KEYS[key])
+
+
+func _throw_lure() -> void:
+	if player.role == Types.Role.MUTE:
+		player.session.request_lure(player.role, aim_point(Lure.THROW_DISTANCE))
 
 
 func _place_marker() -> void:
@@ -94,9 +109,8 @@ func _place_marker() -> void:
 		player.session.request_route_marker(player.role, aim_point())
 
 
-## Точка на полу под прицелом, не дальше 18 м и не за стеной.
-func aim_point() -> Vector3:
-	var limit: float = 18.0
+## Точка на полу под прицелом, не дальше limit и не за стеной.
+func aim_point(limit: float = 18.0) -> Vector3:
 	if player.pitch < -0.02:
 		limit = minf(limit, Player.EYE_HEIGHT / tan(-player.pitch))
 	var point: Vector3 = player.global_position

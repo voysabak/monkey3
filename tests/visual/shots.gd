@@ -18,11 +18,15 @@ func _ready() -> void:
 		await _shot("menu")
 		get_tree().quit()
 		return
+	GameSettings.briefed.clear()
 	_game = Game.new()
 	add_child(_game)
 	_game.start(_role, 1)
 	var session: Session = _game.session
 	var me: Player = session.players[_role]
+	await _wait(0.3)
+	await _shot("briefing")
+	_game._resume()
 	await _wait(1.3)
 	me.look_toward(session.players[Types.Role.MUTE if _role != Types.Role.MUTE else Types.Role.BLIND].global_position)
 	await _shot("start")
@@ -37,20 +41,39 @@ func _ready() -> void:
 		await _shot("notes")
 		_game._close_screens()
 	var hunter: Hunter = session.hunter
+	if _role == Types.Role.MUTE:
+		me.global_position = session.level.room_center(LevelInfo.HUB) + Vector3(0, 0, -1.0)
+		me.look_toward(hunter.global_position)
+		me.pitch = -0.25
+		await _wait(0.3)
+		await _shot("tracks")
+		me.pitch = 0.0
+	if _role == Types.Role.BLIND:
+		await _wait(1.6)
+		await _shot("guide")
+	# Монстр бьёт слепую, остальные стоят сбоку.
+	hunter.global_position = session.level.room_center(LevelInfo.ISOLATOR)
 	for player: Player in session.players.values():
-		player.global_position = hunter.global_position + Vector3(player.role * 1.5 - 3.0, 0, 6.0)
+		player.global_position = hunter.global_position + Vector3((player.role - 3) * 1.6, 0, 2.6 if player.role == Types.Role.BLIND else 3.6)
+	hunter.weak_side = Types.Side.LEFT
 	for index: int in 400:
 		me.look_toward(hunter.global_position)
 		if _role == Types.Role.DEAF:
 			session.request_combat_marker(_role)
 		await get_tree().physics_frame
-		if hunter.state == Hunter.State.WINDUP and hunter.windup_progress > 0.6:
+		if hunter.state == Hunter.State.WINDUP and hunter.windup_left() < 0.75:
 			break
 	await _shot("windup")
+	while hunter.state == Hunter.State.WINDUP and hunter.windup_left() > 0.3:
+		me.look_toward(hunter.global_position)
+		await get_tree().physics_frame
+	await _shot("dodge")
+	if _role == Types.Role.MUTE:
+		session.request_lure(_role, session.level.nearest_walkable(hunter.global_position + Vector3(1.5, 0, 1.0)))
 	session._next_echo = 0.0
 	await _wait(0.45)
 	await _shot("fight")
-	hunter.receive_hit(Types.Role.BLIND, 500)
+	hunter.receive_hit(Types.Role.BLIND, 5000)
 	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))
 	await _wait(0.3)
 	me.look_toward(session.loot_position)
