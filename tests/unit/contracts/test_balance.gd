@@ -51,10 +51,10 @@ func test_upgrades() -> void:
 
 func test_enemy_and_match() -> void:
 	var hunter: EnemyBalance = load("res://data/enemies/hunter.tres") as EnemyBalance
-	check_equal(hunter.max_health, 1000, "HP охотника")
+	check_equal(hunter.max_health, 1200, "HP охотника")
 	check_equal(hunter.attack_damage, 1, "урон охотника")
 	check_equal(hunter.windup_duration, 1.2, "замах")
-	check_equal(hunter.attack_pause, 2.0, "пауза атак")
+	check_equal(hunter.attack_pause, 2.4, "пауза атак")
 	var rules: MatchBalance = load("res://data/match.tres") as MatchBalance
 	check_equal(rules.team_health, 9, "здоровье отряда")
 	check_equal(rules.time_limit, 600.0, "лимит матча")

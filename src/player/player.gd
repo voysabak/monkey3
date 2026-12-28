@@ -5,6 +5,10 @@ extends CharacterBody3D
 const EYE_HEIGHT: float = 1.45
 const RADIUS: float = 0.4
 const SPACING: float = 1.3
+const BODY_GAP: float = 1.5
+const GRAVITY: float = 17.0
+const STAND_UP_SECONDS: float = 0.45
+const SAFE_SECONDS: float = 1.0
 
 var role: Types.Role
 var session: Session
@@ -17,6 +21,14 @@ var gesture: Types.Gesture
 
 ## Слизь после чиха: ходит медленнее.
 var slimed_until: float = -1.0
+## Отбрасывание: летит, падает, поднимается. До safe_until второй раз не задеть.
+var airborne: bool = false
+var down_until: float = -1.0
+var safe_until: float = -1.0
+## Напарник-бот: уступает дорогу человеку, а не толкает его.
+var yields: bool = false
+var _knock: Vector3 = Vector3.ZERO
+var _lift: float = 0.0
 var _slime_factor: float = 1.0
 var _pull: Vector3 = Vector3.ZERO
 var _pull_until: float = -1.0
@@ -85,8 +97,21 @@ func pull(point: Vector3, speed: float, stop_at: float) -> void:
 	_pull_until = session.clock + maxf(0.0, offset.length() - stop_at) / speed
 
 
+## Удар монстра подбрасывает обезьяну. Управление возвращается, когда она встанет.
+func knock(push: Vector3, lift: float) -> void:
+	_knock = push
+	_lift = lift
+	airborne = true
+	_pull_until = -1.0
+	EventBus.player_knocked.emit(role, push)
+
+
+func is_down() -> bool:
+	return airborne or session.clock < down_until
+
+
 func attack() -> bool:
-	if attack_cooldown_left() > 0.0:
+	if is_down() or attack_cooldown_left() > 0.0:
 		return false
 	_attack_ready_at = session.clock + session.stats.get_value(role, &"attack_cooldown")
 	var hunter: Hunter = session.hunter
@@ -100,7 +125,7 @@ func attack() -> bool:
 
 
 func dodge(direction: Vector3) -> bool:
-	if dodge_cooldown_left() > 0.0:
+	if is_down() or dodge_cooldown_left() > 0.0:
 		return false
 	direction.y = 0.0
 	_dodge_direction = direction.normalized() if direction.length() > 0.1 else -forward()
@@ -111,8 +136,10 @@ func dodge(direction: Vector3) -> bool:
 
 
 ## Вызывается в момент удара монстра. true — урона нет.
-func resolve_incoming(attacker: Vector3) -> bool:
-	return is_dodge_valid(session.clock - _dodge_started, session.stats.get_value(role, &"dodge_window"),
+func resolve_incoming(attacker: Vector3, grace: float = 0.0) -> bool:
+	if airborne or session.clock < safe_until:
+		return true
+	return is_dodge_valid(session.clock - _dodge_started, session.stats.get_value(role, &"dodge_window") + grace,
 			_dodge_direction, attacker - global_position)
 
 
@@ -137,17 +164,54 @@ func _separation() -> Vector3:
 	for other: Player in session.players.values():
 		var offset: Vector3 = global_position - other.global_position
 		offset.y = 0.0
-		if other != self and offset.length() < SPACING:
+		if other == self or other.yields and not yields:
+			continue
+		if offset.length() < SPACING:
 			var away: Vector3 = offset.normalized() if offset.length() > 0.01 else right() * (role - 2.1)
-			push += away * (SPACING - offset.length()) * 5.0
+			push += away * (SPACING - offset.length()) * (9.0 if yields and not other.yields else 5.0)
+	# Туша монстра твёрдая: сквозь неё не пройти.
+	if session.hunter != null and session.hunter.is_alive():
+		var gap: Vector3 = global_position - session.hunter.global_position
+		gap.y = 0.0
+		if gap.length() < BODY_GAP:
+			push += (gap.normalized() if gap.length() > 0.01 else right()) * (BODY_GAP - gap.length()) * 10.0
 	return push
 
 
-func _physics_process(_delta: float) -> void:
+## Полёт, отскок от стен и один прыжок по полу.
+func _fly(delta: float) -> void:
+	velocity = _knock
+	var height: float = global_position.y + _lift * delta
+	_lift -= GRAVITY * delta
+	move_and_slide()
+	for index: int in get_slide_collision_count():
+		var normal: Vector3 = get_slide_collision(index).get_normal()
+		if absf(normal.y) < 0.5 and _knock.dot(normal) < 0.0:
+			_knock = _knock.bounce(normal) * 0.45
+	if height <= 0.0 and _lift < 0.0:
+		height = 0.0
+		if _lift < -3.0:
+			_lift *= -0.35
+			_knock *= 0.55
+		else:
+			airborne = false
+			velocity = Vector3.ZERO
+			down_until = session.clock + STAND_UP_SECONDS
+			safe_until = down_until + SAFE_SECONDS
+	global_position.y = maxf(0.0, height)
+	rotation.y = yaw
+
+
+func _physics_process(delta: float) -> void:
 	if not session.is_running():
 		velocity = Vector3.ZERO
 		return
-	if session.clock < _pull_until:
+	if airborne:
+		_fly(delta)
+		return
+	if session.clock < down_until:
+		velocity = Vector3.ZERO
+	elif session.clock < _pull_until:
 		velocity = _pull
 	elif session.clock - _dodge_started < session.stats.get_value(role, &"dodge_duration"):
 		velocity = _dodge_direction * session.stats.get_value(role, &"dodge_speed")

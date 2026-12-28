@@ -2,11 +2,12 @@ class_name LevelBuilder
 extends RefCounted
 ## Строит лабораторию из LevelInfo: пол, стены, предметы, свет, вывески.
 
-const WALL_HEIGHT: float = 3.4
+const WALL_HEIGHT: float = 4.2
 const WALL_THICKNESS: float = 0.3
 const FLOORS: Dictionary[StringName, String] = {
 	LevelInfo.AIRLOCK: "tread", LevelInfo.HUB: "floor", LevelInfo.STORAGE: "ceiling",
 	LevelInfo.REACTOR: "concrete", LevelInfo.ISOLATOR: "floor",
+	LevelInfo.ARCHIVE: "ceiling", LevelInfo.CANTEEN: "floor",
 }
 
 
@@ -96,18 +97,28 @@ static func _room_light(root: Node3D, id: StringName) -> void:
 	var color: Color = LevelInfo.ROOM_COLORS[id]
 	var middle := Vector3((area.position.x + area.size.x * 0.5) * LevelInfo.CELL, 0,
 			(area.position.y + area.size.y * 0.5) * LevelInfo.CELL)
-	for side: float in [-1.0, 1.0]:
-		var point: Vector3 = middle + Vector3(side * area.size.x * 0.5, WALL_HEIGHT - 0.2, 0)
-		_lamp(root, point, color, 1.5, 11.0, side > 0.0 and id != LevelInfo.AIRLOCK)
+	var columns: int = ceili(area.size.x / 5.0)
+	var rows: int = ceili(area.size.y / 6.0)
+	for index: int in columns * rows:
+		var column: int = index % columns
+		var row: int = floori(float(index) / columns)
+		var shift := Vector3((column + 0.5) / columns - 0.5, 0, (row + 0.5) / rows - 0.5) * Vector3(area.size.x, 0, area.size.y) * LevelInfo.CELL
+		# Соседние лампы через одну без тени: иначе свет слишком дорогой.
+		_lamp(root, middle + shift + Vector3.UP * (WALL_HEIGHT - 0.2), color, 1.7, 12.0, index == 1, (column + row) % 2 == 0)
 
 
 static func _corridor_light(root: Node3D, area: Rect2i) -> void:
 	var middle := Vector3((area.position.x + area.size.x * 0.5) * LevelInfo.CELL, WALL_HEIGHT - 0.2,
 			(area.position.y + area.size.y * 0.5) * LevelInfo.CELL)
-	_lamp(root, middle, Color(1.0, 0.85, 0.65), 0.7, 9.0, area.size.x * area.size.y % 3 == 0)
+	var along := Vector3(1, 0, 0) if area.size.x > area.size.y else Vector3(0, 0, 1)
+	var length: int = maxi(area.size.x, area.size.y)
+	var count: int = maxi(1, roundi(length / 5.0))
+	for index: int in count:
+		var shift: float = ((index + 0.5) / count - 0.5) * length * LevelInfo.CELL
+		_lamp(root, middle + along * shift, Color(1.0, 0.85, 0.65), 0.95, 10.0, (area.position.x + index) % 3 == 0, true)
 
 
-static func _lamp(root: Node3D, point: Vector3, color: Color, energy: float, reach: float, flicker: bool) -> void:
+static func _lamp(root: Node3D, point: Vector3, color: Color, energy: float, reach: float, flicker: bool, shadow: bool) -> void:
 	var tint: Color = color.lerp(Color.WHITE, 0.3)
 	var glass: MeshInstance3D = Shapes.box(root, Vector3(1.0, 0.05, 0.2), point - Vector3.UP * 0.06, color)
 	Shapes.glow(glass, tint, 6.0)
@@ -128,10 +139,10 @@ static func _lamp(root: Node3D, point: Vector3, color: Color, energy: float, rea
 	beam.rotation.x = -PI * 0.5
 	beam.light_color = tint
 	beam.light_energy = energy * 4.0
-	beam.spot_range = 7.0
+	beam.spot_range = 8.0
 	beam.spot_angle = 58.0
 	beam.spot_angle_attenuation = 0.8
-	beam.shadow_enabled = true
+	beam.shadow_enabled = shadow
 	beam.shadow_blur = 1.5
 	beam.light_volumetric_fog_energy = 1.6
 	beam.distance_fade_enabled = true
@@ -151,11 +162,7 @@ static func _props(root: Node3D) -> void:
 		index_in_room += 1
 		_shape(body, Vector3(1.8, WALL_HEIGHT, 1.8), base + Vector3.UP * WALL_HEIGHT * 0.5)
 		if LevelInfo.FURNITURE.has(cell):
-			for area: Rect2i in LevelInfo.ROOMS.values():
-				if area.has_point(cell):
-					var middle: Vector2 = Vector2(area.position) + Vector2(area.size) * 0.5
-					# Лицом вдоль короткой стороны комнаты, спиной к стене.
-					Furniture.build(root, LevelInfo.FURNITURE[cell], base, Vector3(base.x, 0, middle.y * LevelInfo.CELL))
+			Furniture.build(root, LevelInfo.FURNITURE[cell], base, base + _into_room(cell))
 		elif LevelInfo.ROOMS[LevelInfo.STORAGE].has_point(cell):
 			if index_in_room % 3 == 0:
 				_barrels(root, base)
@@ -183,6 +190,23 @@ static func _props(root: Node3D) -> void:
 				if turn % 2 == 0:
 					Dressing.piece(holder, Vector3(1.0, 0.7, 0.1), Vector3(0, 1.65, -0.68), Surfaces.of("painted", 1.0, Color(0.5, 0.5, 0.55)))
 					Dressing._screen(holder, Vector2(0.88, 0.56), Vector3(0, 1.65, -0.74), LevelInfo.ROOM_COLORS[LevelInfo.HUB], index_in_room * 7 + turn)
+
+
+## Куда мебель смотрит: от своей стены в комнату.
+static func _into_room(cell: Vector2i) -> Vector3:
+	for area: Rect2i in LevelInfo.all_areas():
+		if not area.has_point(cell):
+			continue
+		if cell.y == area.position.y:
+			return Vector3.BACK
+		if cell.y == area.end.y - 1:
+			return Vector3.FORWARD
+		if cell.x == area.position.x:
+			return Vector3.RIGHT
+		if cell.x == area.end.x - 1:
+			return Vector3.LEFT
+		return Vector3.BACK if cell.y < area.get_center().y else Vector3.FORWARD
+	return Vector3.BACK
 
 
 static func _crate(root: Node3D, center: Vector3, size: Vector3, turn: float) -> void:

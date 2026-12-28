@@ -3,7 +3,10 @@ extends Node3D
 ## Охотник: сутулая туша с длинными руками, лишними глазами и слишком широкой улыбкой.
 
 var _hunter: Hunter
+var _root: Node3D = Node3D.new()
 var _body: Node3D = Node3D.new()
+var _lean: Vector3 = Vector3.ZERO
+var _last_velocity: Vector3 = Vector3.ZERO
 var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _eyes: Array[MeshInstance3D] = []
@@ -44,7 +47,9 @@ func _on_attack(id: int, _target: Types.Role, _avoided: bool) -> void:
 
 
 func _build() -> void:
-	add_child(_body)
+	add_child(_root)
+	_root.scale = Vector3.ONE * 1.22
+	_root.add_child(_body)
 	var hide: StandardMaterial3D = Surfaces.skin(0.95, 0.12, 0.6, true)
 	Surfaces.model(_body, "hunter_body", hide)
 	Surfaces.fur(_body, "hunter_body", 0.13, 90.0)
@@ -144,7 +149,7 @@ func _tooth(parent: Node3D, point: Vector3, size: float, turn: float) -> void:
 
 ## Пульсирующая рана на открытом боку. Рисуется поверх тела, но только для глухой.
 func _build_weak_spot() -> void:
-	add_child(_weak)
+	_root.add_child(_weak)
 	for size: float in [0.62, 0.34]:
 		var part: MeshInstance3D = Shapes.ball(_weak, Vector3.ONE * size, Vector3.ZERO, Color(0.2, 1.0, 1.0))
 		var material: StandardMaterial3D = part.material_override
@@ -157,7 +162,7 @@ func _build_weak_spot() -> void:
 
 func _update_weak_spot() -> void:
 	# Рана рисуется поверх тела, поэтому за стеной её надо прятать самим.
-	_weak.visible = _hunter.is_alive() and _hunter.is_seen_by(Types.Role.DEAF)
+	_weak.visible = _hunter.is_alive() and _hunter.is_seen_by(Types.Role.DEAF) and not _hunter._session.is_dark()
 	var spots: Dictionary[Types.Side, Vector3] = {
 		Types.Side.LEFT: Vector3(-0.95, 1.4, 0), Types.Side.RIGHT: Vector3(0.95, 1.4, 0), Types.Side.BACK: Vector3(0, 1.5, 0.95),
 	}
@@ -168,7 +173,7 @@ func _update_weak_spot() -> void:
 func _process(delta: float) -> void:
 	_update_weak_spot()
 	_flinch = maxf(0.0, _flinch - delta * 4.0)
-	_slam = maxf(0.0, _slam - delta * 2.0)
+	_slam = maxf(0.0, _slam - delta * (3.2 if _hunter.attack_id == &"swipe" else 2.0))
 	if not _hunter.is_alive():
 		_death = minf(1.0, _death + delta * 1.4)
 		_body.rotation.x = -_death * PI * 0.48
@@ -200,7 +205,14 @@ func _process(delta: float) -> void:
 		_arms[index].rotation = Vector3(0.12 + 0.75 * stride + sin(_walk) * 0.35 * -side * stride, 0, side * 0.1)
 		_small_arms[index].rotation = Vector3(0.9 + sin(_time * 5.0 + index * 2.0) * 0.35, 0, side * (0.3 + sin(_time * 7.3 + index) * 0.2))
 		_belly[index].position.x = side * (0.06 + rage * 0.1 + absf(breath) * 0.012)
+	# Туша наклоняется при разгоне и оседает назад при торможении.
+	var push: Vector3 = (_hunter.velocity - _last_velocity) / maxf(delta, 0.001)
+	_last_velocity = _hunter.velocity
+	_lean = _lean.lerp((_hunter.global_basis.inverse() * push).limit_length(20.0) * 0.018, minf(1.0, delta * 6.0))
+	_body.rotation += Vector3(_lean.z, 0, -_lean.x)
 	_pose_attack(attack, rage)
+	if _hunter.state == Hunter.State.CHARGE:
+		_pose_charge()
 	if _hunter.state == Hunter.State.STAGGER:
 		_pose_stun(_hunter.stun_kind)
 	_glow.light_energy = (0.8 if _hunter.enraged else 0.15) + rage * 1.5
@@ -212,7 +224,42 @@ func _pose_attack(attack: StringName, rage: float) -> void:
 	if _slam > 0.0 and _hunter.attack_id == &"slam":
 		_arms[0].rotation.x = maxf(_arms[0].rotation.x, _slam * 0.9)
 		_arms[1].rotation.x = maxf(_arms[1].rotation.x, _slam * 0.9)
+	if _slam > 0.0 and _hunter.attack_id == &"swipe":
+		_swing_arm(_hunter.combo_index % 2, 1.0 - _slam)
 	match attack:
+		&"swipe":
+			# Отводит одну лапу далеко в сторону, потом сносит ею всё перед собой.
+			var arm: int = _hunter.combo_index % 2
+			var side: float = arm * 2.0 - 1.0
+			_arms[arm].rotation = Vector3(1.3 * rage, 0, side * 1.7 * smoothstep(0.0, 0.6, rage))
+			_body.rotation.y = -side * 0.7 * smoothstep(0.0, 0.7, rage)
+		&"stomp":
+			# Встаёт на дыбы и обрушивается всем весом.
+			var rise: float = smoothstep(0.0, 0.7, rage) * (1.0 - smoothstep(0.9, 1.0, rage))
+			_body.position.y = rise * 0.45
+			_body.rotation.x = rise * 0.45
+			for index: int in 2:
+				_arms[index].rotation = Vector3(2.7 * rise + 0.2, 0, (index * 2 - 1) * 0.9 * rise)
+			_legs[1].rotation.x = rise * 1.2
+		&"charge":
+			# Роет пол лапой, голова опущена.
+			_body.rotation.x = -0.65 * smoothstep(0.0, 0.4, rage)
+			_body.position.y = -0.2 * rage
+			_head.rotation.x = -0.2
+			_legs[1].rotation.x = sin(_time * 13.0) * 0.7
+			for index: int in 2:
+				_arms[index].rotation = Vector3(0.9 + sin(_time * 13.0 + index * PI) * 0.3, 0, (index * 2 - 1) * 0.35)
+		&"throw":
+			var thrown: float = _hunter.leap_progress
+			for index: int in 2:
+				_arms[index].rotation = Vector3(lerpf(3.0, 1.0, smoothstep(0.0, 0.25, thrown)) * smoothstep(0.0, 0.2, rage), 0, (index * 2 - 1) * 0.1)
+			_body.rotation.x = 0.3 - smoothstep(0.0, 0.25, thrown) * 0.7
+		&"roar":
+			_body.scale *= Vector3(1.0 + rage * 0.15, 1.0 + rage * 0.1, 1.0 + rage * 0.15)
+			_head.rotation = Vector3(0.7, sin(_time * 50.0) * 0.1, 0)
+			_jaw.rotation.x = -1.3
+			for index: int in 2:
+				_arms[index].rotation = Vector3(0.5, 0, (index * 2 - 1) * 1.8 * smoothstep(0.0, 0.4, rage))
 		&"slam":
 			for index: int in 2:
 				_arms[index].rotation = Vector3(2.9 * smoothstep(0.0, 0.45, rage), 0, (index * 2 - 1) * (0.12 + rage * 0.35))
@@ -246,8 +293,35 @@ func _pose_attack(attack: StringName, rage: float) -> void:
 				_arms[index].rotation = Vector3(0.6, 0, (index * 2 - 1) * 1.5 * smoothstep(0.0, 0.4, rage))
 
 
+func _swing_arm(arm: int, part: float) -> void:
+	var side: float = arm * 2.0 - 1.0
+	var fast: float = smoothstep(0.0, 0.35, part)
+	_arms[arm].rotation = Vector3(1.4, 0, side * lerpf(1.7, -0.9, fast) * (1.0 - smoothstep(0.6, 1.0, part)))
+	_body.rotation.y = side * lerpf(-0.7, 0.6, fast) * (1.0 - smoothstep(0.6, 1.0, part))
+
+
+## Таран на четырёх лапах.
+func _pose_charge() -> void:
+	var gallop: float = _time * 17.0
+	_body.rotation = Vector3(-0.95 + sin(gallop) * 0.12, 0, 0)
+	_body.position.y = -0.15 + absf(sin(gallop)) * 0.25
+	_head.rotation = Vector3(0.75, 0, sin(gallop * 0.5) * 0.1)
+	_jaw.rotation.x = -1.0
+	for index: int in 2:
+		_arms[index].rotation = Vector3(1.0 + sin(gallop) * 0.9, 0, (index * 2 - 1) * 0.2)
+		_legs[index].rotation.x = -sin(gallop) * 0.9
+
+
 func _pose_stun(kind: StringName) -> void:
 	match kind:
+		&"crash":
+			# Сидит у стены и трясёт головой.
+			_body.position = Vector3(0, -0.55, 0.2)
+			_body.rotation = Vector3(0.35, 0, sin(_time * 3.0) * 0.12)
+			_head.rotation = Vector3(-0.2, sin(_time * 11.0) * 0.5, sin(_time * 5.0) * 0.4)
+			for index: int in 2:
+				_legs[index].rotation.x = 1.3
+				_arms[index].rotation = Vector3(0.4, 0, (index * 2 - 1) * 0.8)
 		&"dance":
 			var beat: float = _time * TAU
 			_body.position = Vector3(sin(beat) * 0.25, absf(sin(beat * 2.0)) * 0.15, 0)

@@ -6,6 +6,8 @@ extends Control
 const RADIUS: float = 190.0
 const ATTACK_NAMES: Dictionary[StringName, String] = {
 	&"sneeze": "СЕЙЧАС ЧИХНЁТ", &"leap": "ПРЫГАЕТ", &"tongue": "ЯЗЫК",
+	&"slam": "БЬЁТ ЛАПАМИ", &"swipe": "СЕРИЯ УДАРОВ", &"stomp": "ТОПОТ", &"charge": "ТАРАН — ВБОК!",
+	&"throw": "КИДАЕТ БОЧКУ", &"roar": "РЁВ",
 }
 const NOISE_SECONDS: float = 0.7
 const HEARING: Dictionary[StringName, float] = {&"hunter": 24.0, &"lure": 24.0}

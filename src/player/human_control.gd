@@ -24,6 +24,8 @@ var camera: Camera3D = Camera3D.new()
 var ui_open: bool = false
 var _bob: float = 0.0
 var _shake: float = 0.0
+var _roll: float = 0.0
+var _roll_side: float = 1.0
 
 
 func setup(new_player: Player) -> void:
@@ -40,15 +42,25 @@ func setup(new_player: Player) -> void:
 	EventBus.enemy_attack_resolved.connect(func(_id: int, target: Types.Role, avoided: bool) -> void:
 		if target == player.role and not avoided:
 			_shake = 0.5)
+	EventBus.impact.connect(func(point: Vector3, power: float) -> void:
+		var near: float = 1.0 - player.global_position.distance_to(point) / 16.0
+		_shake = maxf(_shake, near * power * 0.55))
+	EventBus.player_knocked.connect(func(role: Types.Role, push: Vector3) -> void:
+		if role == player.role:
+			_roll_side = 1.0 if push.dot(player.right()) > 0.0 else -1.0)
 
 
 func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
-	var speed: float = player.velocity.length()
+	var speed: float = 0.0 if player.airborne else player.velocity.length()
 	_bob += speed * delta * 1.9
 	camera.position = Vector3(sin(_bob) * 0.03, Player.EYE_HEIGHT + absf(cos(_bob)) * 0.05, 0.0) \
 			+ Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.12
-	camera.rotation.x = player.pitch
+	# В полёте голова заваливается, лёжа видно пол.
+	var fallen: float = 1.0 if player.airborne else (0.6 if player.is_down() else 0.0)
+	_roll = lerpf(_roll, fallen, minf(1.0, delta * (9.0 if fallen > 0.0 else 5.0)))
+	camera.position.y -= _roll * 0.55
+	camera.rotation = Vector3(player.pitch + _roll * 0.25, 0, -_roll_side * _roll * 0.7)
 
 
 func _physics_process(_delta: float) -> void:
@@ -86,7 +98,10 @@ func _key(key: Key) -> void:
 	elif key == KEY_N:
 		notes_requested.emit()
 	elif key == KEY_SPACE:
-		player.session.request_dodge(player.role, player.right() * player.wish.x + player.forward() * player.wish.y)
+		var direction: Vector3 = player.right() * player.wish.x + player.forward() * player.wish.y
+		if direction == Vector3.ZERO and player.session.hunter != null:
+			direction = player.session.hunter.escape_direction(player)
+		player.session.request_dodge(player.role, direction)
 	elif key == KEY_E:
 		if not player.session.request_pickup(player.role):
 			use_requested.emit()

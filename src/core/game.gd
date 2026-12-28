@@ -41,6 +41,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 		if player.role == role:
 			continue
 		player.add_child(MonkeyModel.create(player))
+		player.yields = role != Types.Role.NONE
 		var bot := BotBrain.new()
 		session.add_child(bot)
 		bot.setup(player, role)
@@ -50,6 +51,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	session.add_child(TrackTrail.create(session))
 	session.add_child(AttackEffects.create(session))
 	session.add_child(AbilityEffects.create(session))
+	session.add_child(LooseProps.create(session))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
@@ -180,7 +182,7 @@ func _update_dread(delta: float) -> void:
 	FlickerLight.threat = hunter.global_position if alive else Vector3.INF
 	FlickerLight.blackout = move_toward(FlickerLight.blackout, 1.0 if dark else 0.0, delta * 3.0)
 	Furniture.lamp_paint().emission_energy_multiplier = 2.0 * (1.0 - FlickerLight.blackout)
-	_settings.ambient_light_energy = _ambient * (1.0 - FlickerLight.blackout * 0.85)
+	_settings.ambient_light_energy = _ambient * (1.0 - FlickerLight.blackout * 0.78)
 	if _film == null or human == null:
 		return
 	var closeness: float = 0.0

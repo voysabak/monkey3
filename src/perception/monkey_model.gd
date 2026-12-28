@@ -10,6 +10,7 @@ var _body: Node3D = Node3D.new()
 var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _head: Node3D
+var _tumble: float = 0.0
 var _eyes: Array[Node3D] = []
 var _blink_at: float = 2.0
 var _time: float = 0.0
@@ -146,8 +147,27 @@ func _process(delta: float) -> void:
 		_arms[1].rotation = Vector3(lerpf(-0.6, 2.6, _swing), 0, 0)
 	elif _player.role == Types.Role.BLIND and stride < 0.1:
 		_arms[1].rotation.x = 0.5
+	_pose_knock(delta)
 	if _player.session.clock < _player.gesture_until:
 		_pose_gesture()
+
+
+## Кувыркается в полёте, шлёпается и встаёт.
+func _pose_knock(delta: float) -> void:
+	if _player.airborne:
+		_tumble += delta * 9.0
+		_body.rotation = Vector3(_tumble, 0, _tumble * 0.3)
+		_body.position.y = 0.35
+		for index: int in 2:
+			_arms[index].rotation = Vector3(2.4 + sin(_time * 30.0 + index) * 0.6, 0, (index * 2 - 1) * 1.1)
+			_legs[index].rotation.x = sin(_time * 27.0 + index * PI) * 1.1
+	elif _player.is_down():
+		_tumble = 0.0
+		var rise: float = clampf((_player.down_until - _player.session.clock) / Player.STAND_UP_SECONDS, 0.0, 1.0)
+		_body.rotation.x = -1.4 * rise
+		_body.position.y = 0.15 * rise
+	else:
+		_tumble = 0.0
 
 
 ## Поворот руки: x = PI/2 — рука смотрит вперёд, z — в сторону.

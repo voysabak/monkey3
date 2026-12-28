@@ -31,6 +31,16 @@ static func build(root: Node3D, kind: StringName, base: Vector3, toward: Vector3
 		&"robot": _robot(holder)
 		&"suits": _suits(holder)
 		&"shower": _shower(holder)
+		&"shelf": _shelf(holder)
+		&"desk": _desk(holder)
+		&"copier": _copier(holder)
+		&"stove": _stove(holder)
+		&"dining": _dining(holder)
+		&"centrifuge": _centrifuge(holder)
+		&"gurney": _gurney(holder)
+		&"wheel": _wheel(holder)
+		&"bananas": _bananas(holder)
+		_: push_error("Нет такой мебели: %s" % kind)
 
 
 ## Стекло операционной лампы: гаснет вместе со всем светом.
@@ -192,7 +202,7 @@ static func _servers(h: Node3D) -> void:
 				var color: Color = [Color(0.2, 1.0, 0.4), Color(1.0, 0.3, 0.1), Color(0.2, 0.6, 1.0)][(row * 5 + light * 3 + unit) % 3]
 				box(h, Vector3(0.03, 0.03, 0.01), Vector3(x - 0.28 + light * 0.07, 0.35 + row * 0.19, -0.15), paint(color, 0.4, 3.0))
 	for index: int in 4:
-		Dressing.pipe(h, Vector3(index * 0.3 - 0.45, 2.5, 0.4), Vector3(index * 0.3 - 0.45, 3.4, 0.4), 0.03, paint(Color(0.1, 0.1, 0.12)))
+		Dressing.pipe(h, Vector3(index * 0.3 - 0.45, 2.5, 0.4), Vector3(index * 0.3 - 0.45, LevelBuilder.WALL_HEIGHT, 0.4), 0.03, paint(Color(0.1, 0.1, 0.12)))
 
 
 static func _generator(h: Node3D) -> void:
@@ -207,7 +217,7 @@ static func _generator(h: Node3D) -> void:
 		dial.rotation.x = PI * 0.5
 		box(h, Vector3(0.015, 0.09, 0.01), Vector3(index * 0.35 - 0.35, 1.74, -0.15), paint(Color(0.9, 0.1, 0.05))).rotation.z = index * 0.9 - 1.0
 	box(h, Vector3(1.1, 0.34, 0.12), Vector3(0, 1.72, -0.04), Surfaces.of("painted", 1.0))
-	Dressing.pipe(h, Vector3(0.6, 1.2, 0.3), Vector3(0.6, 3.4, 0.3), 0.11, Surfaces.of("rust", 1.2))
+	Dressing.pipe(h, Vector3(0.6, 1.2, 0.3), Vector3(0.6, LevelBuilder.WALL_HEIGHT, 0.3), 0.11, Surfaces.of("rust", 1.2))
 
 
 static func _vat(h: Node3D) -> void:
@@ -274,7 +284,7 @@ static func _operating_table(h: Node3D) -> void:
 	ball(h, Vector3(0.7, 0.01, 0.9), Vector3(0.05, 1.025, 0.2), paint(Color(0.28, 0.02, 0.03), 0.1))
 	tube(h, 0.42, 0.28, 0.16, Vector3(0, 2.6, 0), paint(Color(0.8, 0.82, 0.84), 0.3))
 	tube(h, 0.34, 0.34, 0.02, Vector3(0, 2.51, 0), lamp_paint())
-	Dressing.pipe(h, Vector3(0, 2.65, 0), Vector3(0, 3.4, 0), 0.04, paint(Color(0.6, 0.6, 0.62)))
+	Dressing.pipe(h, Vector3(0, 2.65, 0), Vector3(0, LevelBuilder.WALL_HEIGHT, 0), 0.04, paint(Color(0.6, 0.6, 0.62)))
 	box(h, Vector3(0.4, 0.04, 0.5), Vector3(0.68, 1.0, -0.4), Surfaces.of("plate", 1.0, STEEL))
 	for index: int in 5:
 		box(h, Vector3(0.02, 0.015, 0.26), Vector3(0.55 + index * 0.06, 1.03, -0.4), paint(Color(0.9, 0.9, 0.92), 0.15, 0.0, 0.8))
@@ -377,8 +387,165 @@ static func _shower(h: Node3D) -> void:
 	for side: float in [-1.0, 1.0]:
 		box(h, Vector3(0.05, 2.5, 1.6), Vector3(side * 0.82, 1.3, 0), paint(Color(0.6, 0.9, 1.0, 0.25), 0.05), W)
 	tube(h, 0.3, 0.12, 0.12, Vector3(0, 2.55, 0), Surfaces.of("plate", 0.8, STEEL))
-	Dressing.pipe(h, Vector3(0, 2.6, 0), Vector3(0, 3.4, 0), 0.05, Surfaces.of("painted", 1.0))
+	Dressing.pipe(h, Vector3(0, 2.6, 0), Vector3(0, LevelBuilder.WALL_HEIGHT, 0), 0.05, Surfaces.of("painted", 1.0))
 	poster(h, "07_wash.jpg", Vector2(0.5, 0.7), Vector3(0, 1.6, 0.78))
 	box(h, Vector3(1.6, 2.5, 0.05), Vector3(0, 1.3, 0.82), Surfaces.of("floor", 1.0, Color(0.9, 1.0, 1.0)), W)
 	for index: int in 7:
 		ball(h, Vector3.ONE * (0.12 + index % 3 * 0.07), Vector3(cos(index * 2.1) * 0.5, 0.15, sin(index * 2.1) * 0.5), paint(Color(0.95, 1.0, 1.0, 0.6), 0.1))
+
+
+## Стеллаж архива: папки, банки и чей-то череп.
+static func _shelf(h: Node3D) -> void:
+	var wood: Material = Surfaces.of("crate", 1.2, Color(0.5, 0.36, 0.25))
+	box(h, Vector3(1.8, 2.9, 0.08), Vector3(0, 1.45, 0.75), wood, W)
+	for side: float in [-0.88, 0.88]:
+		box(h, Vector3(0.07, 2.9, 0.75), Vector3(side, 1.45, 0.4), wood, W)
+	for level: int in 6:
+		var y: float = 0.12 + level * 0.54
+		box(h, Vector3(1.75, 0.05, 0.75), Vector3(0, y, 0.4), wood, W)
+		if level == 5:
+			continue
+		var x: float = -0.8
+		var index: int = level * 3
+		while x < 0.72:
+			index += 1
+			var kind: int = (index * 7 + level) % 11
+			if kind == 0:
+				flask(h, Vector3(x + 0.12, y + 0.03, 0.2), 3, Color(0.8, 0.9, 0.3), 1.6)
+				x += 0.28
+			elif kind == 5:
+				box(h, Vector3(0.32, 0.26, 0.36), Vector3(x + 0.17, y + 0.16, 0.25), Surfaces.of("crate", 1.0, Color(0.85, 0.7, 0.5)))
+				x += 0.37
+			else:
+				var tall: float = 0.3 + (index * 5 % 4) * 0.04
+				var color: Color = [Color(0.45, 0.12, 0.1), Color(0.12, 0.25, 0.4), Color(0.7, 0.6, 0.35), Color(0.15, 0.35, 0.2), Color(0.75, 0.72, 0.65)][index % 5]
+				var folder: MeshInstance3D = box(h, Vector3(0.065, tall, 0.3), Vector3(x + 0.04, y + 0.03 + tall * 0.5, 0.22), paint(color, 0.85))
+				folder.rotation.z = -0.14 if kind == 3 else 0.0
+				x += 0.075 if kind != 3 else 0.13
+
+
+static func _desk(h: Node3D) -> void:
+	var wood: Material = Surfaces.of("crate", 1.4, Color(0.55, 0.4, 0.3))
+	box(h, Vector3(1.75, 0.07, 0.95), Vector3(0, 0.82, 0.3), wood, W)
+	for side: float in [-0.62, 0.62]:
+		box(h, Vector3(0.45, 0.78, 0.85), Vector3(side, 0.4, 0.32), Surfaces.of("painted", 1.2, Color(0.7, 0.72, 0.7)), W)
+		for drawer: int in 3:
+			box(h, Vector3(0.38, 0.2, 0.02), Vector3(side, 0.18 + drawer * 0.24, -0.12), Surfaces.of("plate", 1.0, STEEL))
+	box(h, Vector3(0.6, 0.45, 0.45), Vector3(-0.4, 1.1, 0.45), paint(Color(0.75, 0.72, 0.62), 0.5))
+	Dressing._screen(h, Vector2(0.48, 0.34), Vector3(-0.4, 1.12, 0.21), Color(0.4, 1.0, 0.6), 77)
+	box(h, Vector3(0.5, 0.03, 0.17), Vector3(-0.4, 0.87, 0.02), paint(Color(0.2, 0.2, 0.2)))
+	# Лампа, кружка и гора бумаг.
+	tube(h, 0.1, 0.1, 0.03, Vector3(0.65, 0.87, 0.5), paint(Color(0.1, 0.3, 0.15)))
+	tube(h, 0.015, 0.015, 0.4, Vector3(0.65, 1.06, 0.5), paint(Color(0.7, 0.6, 0.3), 0.2, 0.0, 0.8))
+	tube(h, 0.16, 0.07, 0.13, Vector3(0.65, 1.28, 0.42), paint(Color(0.15, 0.5, 0.25), 0.3, 0.8))
+	tube(h, 0.05, 0.05, 0.11, Vector3(0.12, 0.91, 0.1), paint(Color(0.9, 0.3, 0.2), 0.3))
+	for index: int in 7:
+		box(h, Vector3(0.24, 0.012, 0.32), Vector3(0.32, 0.865 + index * 0.013, 0.2), paint(Color(0.9, 0.88, 0.8), 0.9)).rotation.y = sin(index * 2.0) * 0.3
+
+
+static func _copier(h: Node3D) -> void:
+	box(h, Vector3(1.3, 1.05, 0.9), Vector3(0, 0.52, 0.3), paint(Color(0.72, 0.73, 0.7), 0.5), W)
+	box(h, Vector3(1.2, 0.08, 0.8), Vector3(0, 1.1, 0.32), paint(Color(0.2, 0.22, 0.24)), W).rotation.x = -0.25
+	box(h, Vector3(1.0, 0.02, 0.6), Vector3(0, 1.065, 0.25), paint(Color(0.5, 1.0, 0.7), 0.1, 2.2))
+	for index: int in 8:
+		# Кто-то откопировал свой хвост восемьдесят раз.
+		poster(h, "12_paper.jpg", Vector2(0.24, 0.32), Vector3(sin(index * 2.3) * 0.5, 0.03 + index * 0.004, -0.45 + cos(index * 1.9) * 0.2)).rotation = Vector3(-PI * 0.5, index * 1.1, 0)
+
+
+static func _stove(h: Node3D) -> void:
+	box(h, Vector3(1.75, 0.95, 1.0), Vector3(0, 0.47, 0.3), Surfaces.of("plate", 1.2, STEEL), W)
+	for index: int in 3:
+		tube(h, 0.2, 0.2, 0.03, Vector3(index * 0.55 - 0.55, 0.96, 0.25), paint(Color(1.0, 0.25, 0.05) if index == 1 else Color(0.1, 0.1, 0.1), 0.4, 2.5 if index == 1 else 0.0))
+	tube(h, 0.26, 0.28, 0.4, Vector3(0, 1.18, 0.25), Surfaces.of("rust", 0.9, STEEL))
+	tube(h, 0.25, 0.25, 0.02, Vector3(0, 1.36, 0.25), paint(Color(0.5, 0.9, 0.2), 0.1, 1.0))
+	for side: float in [-1.0, 1.0]:
+		banana(h, Vector3(side * 0.1, 1.42, 0.25), 0.4, side)
+	box(h, Vector3(1.7, 0.5, 0.8), Vector3(0, 2.6, 0.4), Surfaces.of("rust", 1.2, STEEL), W)
+	Dressing.pipe(h, Vector3(0, 2.8, 0.5), Vector3(0, LevelBuilder.WALL_HEIGHT, 0.5), 0.16, Surfaces.of("plate", 1.0, STEEL))
+	for index: int in 5:
+		tube(h, 0.01, 0.01, 0.35, Vector3(index * 0.3 - 0.6, 2.15, 0.1), paint(Color(0.8, 0.8, 0.82), 0.2, 0.0, 0.9))
+		tube(h, 0.07, 0.04, 0.06, Vector3(index * 0.3 - 0.6, 1.96, 0.1), paint(Color(0.8, 0.8, 0.82), 0.2, 0.0, 0.9))
+
+
+static func _dining(h: Node3D) -> void:
+	box(h, Vector3(1.75, 0.07, 0.85), Vector3(0, 0.78, 0), paint(Color(0.9, 0.75, 0.35), 0.4), W)
+	for side: float in [-1.0, 1.0]:
+		box(h, Vector3(0.08, 0.76, 0.6), Vector3(side * 0.7, 0.38, 0), Surfaces.of("plate", 1.0, STEEL), W)
+		box(h, Vector3(1.6, 0.06, 0.28), Vector3(0, 0.46, side * 0.75), paint(Color(0.75, 0.3, 0.12), 0.5), W)
+		box(h, Vector3(0.42, 0.02, 0.3), Vector3(side * 0.45, 0.83, 0.1 * side), paint(Color(0.3, 0.5, 0.45), 0.4))
+		tube(h, 0.1, 0.13, 0.04, Vector3(side * 0.45, 0.86, 0.1 * side), paint(Color(0.93, 0.93, 0.9), 0.2))
+		ball(h, Vector3(0.18, 0.05, 0.18), Vector3(side * 0.45, 0.88, 0.1 * side), paint(Color(0.5, 0.85, 0.2), 0.1, 0.4))
+	banana(h, Vector3(0, 0.86, -0.1), 0.45, 0.8)
+	tube(h, 0.045, 0.04, 0.12, Vector3(0.12, 0.87, 0.25), paint(Color(0.9, 0.95, 1.0, 0.4), 0.05))
+
+
+static func _centrifuge(h: Node3D) -> void:
+	tube(h, 0.75, 0.65, 0.95, Vector3(0, 0.47, 0.05), paint(Color(0.85, 0.87, 0.88), 0.3), W)
+	tube(h, 0.6, 0.6, 0.04, Vector3(0, 0.96, 0.05), paint(Color(0.12, 0.13, 0.14), 0.2))
+	for index: int in 8:
+		var turn: float = index * TAU / 8.0
+		var vial: MeshInstance3D = tube(h, 0.035, 0.035, 0.26, Vector3(cos(turn) * 0.4, 1.05, 0.05 + sin(turn) * 0.4), paint(Color.from_hsv(index / 8.0, 0.85, 1.0), 0.15, 1.2))
+		vial.rotation = Vector3(sin(turn) * -0.5, 0, cos(turn) * 0.5)
+	var lid: MeshInstance3D = tube(h, 0.62, 0.62, 0.06, Vector3(0, 1.4, 0.7), paint(Color(0.7, 0.95, 1.0, 0.3), 0.05))
+	lid.rotation.x = 1.25
+	box(h, Vector3(0.5, 0.2, 0.05), Vector3(0, 0.65, -0.68), paint(Color(0.1, 0.12, 0.12)))
+	Dressing._screen(h, Vector2(0.4, 0.14), Vector3(0, 0.65, -0.72), Color(1.0, 0.4, 0.2), 19)
+
+
+## Каталка: под простынёй кто-то лежал. Хвост остался.
+static func _gurney(h: Node3D) -> void:
+	box(h, Vector3(0.85, 0.1, 1.8), Vector3(0, 0.75, 0), Surfaces.of("plate", 1.0, STEEL), W)
+	for x: float in [-0.35, 0.35]:
+		for z: float in [-0.75, 0.75]:
+			tube(h, 0.025, 0.025, 0.65, Vector3(x, 0.4, z), Surfaces.of("plate", 1.0, STEEL))
+			tube(h, 0.09, 0.09, 0.05, Vector3(x, 0.09, z), paint(Color(0.08, 0.08, 0.08))).rotation.z = PI * 0.5
+	var sheet: Material = paint(Color(0.75, 0.78, 0.74), 0.95)
+	ball(h, Vector3(0.75, 0.35, 1.0), Vector3(0, 0.85, 0.1), sheet)
+	ball(h, Vector3(0.4, 0.36, 0.42), Vector3(0, 0.92, -0.6), sheet)
+	box(h, Vector3(0.95, 0.45, 1.6), Vector3(0, 0.6, 0.05), sheet)
+	ball(h, Vector3(0.4, 0.05, 0.5), Vector3(0.1, 1.02, 0.1), paint(Color(0.3, 0.02, 0.03), 0.3))
+	for index: int in 9:
+		ball(h, Vector3.ONE * 0.09, Vector3(0.2 + sin(index * 0.5) * 0.12, 0.72 - index * 0.06, 0.93), paint(MonkeyModel.FUR, 0.9))
+	Dressing.pipe(h, Vector3(-0.55, 0, 0.6), Vector3(-0.55, 1.9, 0.6), 0.02, Surfaces.of("plate", 1.0, STEEL))
+	ball(h, Vector3(0.2, 0.32, 0.1), Vector3(-0.5, 1.75, 0.6), paint(Color(0.5, 1.0, 0.3, 0.6), 0.1, 0.6))
+
+
+## Беговое колесо для подопытных. Счётчик — 41 километр.
+static func _wheel(h: Node3D) -> void:
+	for side: float in [-0.35, 0.35]:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.82
+		torus.outer_radius = 0.9
+		ring.mesh = torus
+		ring.material_override = Surfaces.of("rust", 1.0, STEEL)
+		ring.position = Vector3(0, 1.0, side)
+		ring.rotation.x = PI * 0.5
+		ring.layers = W
+		h.add_child(ring)
+	for index: int in 18:
+		var turn: float = index * TAU / 18.0
+		var bar: MeshInstance3D = tube(h, 0.022, 0.022, 0.72, Vector3(cos(turn) * 0.86, 1.0 + sin(turn) * 0.86, 0), Surfaces.of("plate", 1.0, STEEL), W)
+		bar.rotation.x = PI * 0.5
+	box(h, Vector3(0.12, 1.05, 0.12), Vector3(0, 0.5, 0.5), Surfaces.of("painted", 1.0), W)
+	box(h, Vector3(0.12, 1.05, 0.12), Vector3(0, 0.5, -0.5), Surfaces.of("painted", 1.0), W)
+	box(h, Vector3(0.5, 0.24, 0.08), Vector3(0, 0.45, -0.6), paint(Color(0.06, 0.07, 0.07)))
+	var label := Label3D.new()
+	label.text = "41 КМ"
+	label.font_size = 48
+	label.pixel_size = 0.003
+	label.modulate = Color(1.0, 0.35, 0.15)
+	label.position = Vector3(0, 0.45, -0.65)
+	label.rotation.y = PI
+	label.layers = Types.LAYER_ACTORS
+	h.add_child(label)
+
+
+static func _bananas(h: Node3D) -> void:
+	for spot: Array in [[Vector3(-0.42, 0.35, 0.1), 0.0], [Vector3(0.45, 0.35, 0.15), 0.12], [Vector3(-0.05, 1.05, 0.2), -0.15]]:
+		var point: Vector3 = spot[0]
+		var crate: MeshInstance3D = box(h, Vector3(0.82, 0.62, 0.95), point, Surfaces.of("crate", 1.0, Color(0.95, 0.75, 0.45)), W)
+		crate.rotation.y = spot[1]
+		box(h, Vector3(0.5, 0.2, 0.01), point + Vector3(0, 0, -0.5), paint(Color(1.0, 0.8, 0.1), 0.7))
+		for index: int in 4:
+			banana(h, point + Vector3(index * 0.16 - 0.25, 0.36, sin(index * 2.0) * 0.2), 0.42, index * 0.9)

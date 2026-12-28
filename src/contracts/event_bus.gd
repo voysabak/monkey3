@@ -35,6 +35,12 @@ signal ability_used(id: StringName, role: Types.Role, point: Vector3)
 signal enemy_stunned(enemy_id: int, kind: StringName, seconds: float)
 ## Монстр погасил свет в лаборатории.
 signal lights_out(seconds: float)
+## Слепая вернула свет раньше срока.
+signal lights_restored()
+signal enemy_phase(enemy_id: int, phase: int)
+## Тяжёлый удар об пол или стену: трясёт экран и раскидывает вещи.
+signal impact(point: Vector3, power: float)
+signal player_knocked(role: Types.Role, push: Vector3)
 signal player_slimed(role: Types.Role, seconds: float)
 signal echo_pulsed(origin: Vector3)
 ## Реплика глухой-напарницы: замена голосового чата в игре с ботами.

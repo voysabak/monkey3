@@ -22,6 +22,8 @@ var loot_position: Vector3
 var abilities: AbilityService
 ## До этого времени свет погашен монстром.
 var lights_out_until: float = -1.0
+## Сколько попаданий слепой осталось, чтобы вернуть свет.
+var dark_hits_left: int = 0
 var _echo_ready_at: float = 0.0
 
 
@@ -46,6 +48,26 @@ func is_running() -> bool:
 
 func has_loot() -> bool:
 	return match_state.phase == Types.Phase.LOOT
+
+
+func is_dark() -> bool:
+	return clock < lights_out_until
+
+
+## Вой гасит свет: удары монстра больнее, слабого места не видно. Слепой темнота не мешает.
+func start_darkness(seconds: float, hits: int) -> void:
+	lights_out_until = clock + seconds
+	dark_hits_left = hits
+	EventBus.lights_out.emit(seconds)
+
+
+func strike_in_dark() -> void:
+	if not is_dark():
+		return
+	dark_hits_left -= 1
+	if dark_hits_left <= 0:
+		lights_out_until = clock
+		EventBus.lights_restored.emit()
 
 
 func nearest_teammate_distance(role: Types.Role) -> float:

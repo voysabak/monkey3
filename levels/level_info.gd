@@ -3,58 +3,83 @@ extends RefCounted
 ## Данные лаборатории: из них строятся стены, пути монстра и карта немой.
 
 const CELL: float = 2.0
-const SIZE: Vector2i = Vector2i(30, 26)
+const SIZE: Vector2i = Vector2i(44, 40)
 
 const AIRLOCK: StringName = &"airlock"
 const HUB: StringName = &"hub"
 const STORAGE: StringName = &"storage"
 const REACTOR: StringName = &"reactor"
 const ISOLATOR: StringName = &"isolator"
+const ARCHIVE: StringName = &"archive"
+const CANTEEN: StringName = &"canteen"
 
 const ROOMS: Dictionary[StringName, Rect2i] = {
-	AIRLOCK: Rect2i(12, 20, 6, 5),
-	HUB: Rect2i(11, 11, 8, 6),
-	STORAGE: Rect2i(1, 11, 6, 7),
-	REACTOR: Rect2i(23, 10, 6, 8),
-	ISOLATOR: Rect2i(11, 1, 8, 6),
+	AIRLOCK: Rect2i(17, 31, 10, 8),
+	HUB: Rect2i(15, 16, 14, 10),
+	STORAGE: Rect2i(1, 16, 10, 11),
+	REACTOR: Rect2i(33, 15, 10, 12),
+	ISOLATOR: Rect2i(16, 1, 12, 10),
+	ARCHIVE: Rect2i(1, 1, 9, 9),
+	CANTEEN: Rect2i(33, 1, 10, 9),
 }
 const ROOM_NAMES: Dictionary[StringName, String] = {
 	AIRLOCK: "ШЛЮЗ", HUB: "ЦЕНТРАЛЬНЫЙ УЗЕЛ", STORAGE: "СКЛАД",
-	REACTOR: "РЕАКТОР", ISOLATOR: "ИЗОЛЯТОР",
+	REACTOR: "РЕАКТОР", ISOLATOR: "ИЗОЛЯТОР", ARCHIVE: "АРХИВ", CANTEEN: "СТОЛОВАЯ",
 }
 const ROOM_COLORS: Dictionary[StringName, Color] = {
 	AIRLOCK: Color(0.45, 0.75, 1.0), HUB: Color(0.85, 0.8, 0.65),
 	STORAGE: Color(1.0, 0.62, 0.3), REACTOR: Color(0.35, 1.0, 0.5),
-	ISOLATOR: Color(0.8, 0.45, 1.0),
+	ISOLATOR: Color(0.8, 0.45, 1.0), ARCHIVE: Color(1.0, 0.78, 0.45),
+	CANTEEN: Color(1.0, 0.92, 0.5),
 }
-## Два кольца (запад и восток) и тупик на северо-востоке.
+## Проходы шириной 6 метров: четыре кольца и два тупика (последние).
 const CORRIDORS: Array[Rect2i] = [
-	Rect2i(14, 17, 2, 3), Rect2i(7, 13, 4, 2), Rect2i(19, 13, 4, 2), Rect2i(14, 7, 2, 4),
-	Rect2i(3, 3, 2, 8), Rect2i(5, 3, 6, 2),
-	Rect2i(25, 18, 2, 5), Rect2i(18, 21, 7, 2),
-	Rect2i(25, 3, 2, 7), Rect2i(22, 3, 3, 2),
+	Rect2i(20, 26, 4, 5), Rect2i(11, 19, 4, 3), Rect2i(29, 19, 4, 3), Rect2i(20, 11, 4, 5),
+	Rect2i(4, 10, 3, 6), Rect2i(10, 4, 6, 3), Rect2i(28, 4, 5, 3), Rect2i(36, 10, 3, 5),
+	Rect2i(36, 27, 3, 8), Rect2i(27, 32, 9, 3), Rect2i(4, 27, 3, 8), Rect2i(7, 32, 10, 3),
+	WEST_NOOK, EAST_NOOK,
 ]
-## Занятые клетки: ящики, колонны, камеры, ядро реактора.
+const WEST_NOOK: Rect2i = Rect2i(10, 28, 3, 4)
+const EAST_NOOK: Rect2i = Rect2i(30, 28, 3, 4)
+## Занятые клетки. Середина комнат свободна: там дерутся.
 const PROPS: Array[Vector2i] = [
-	Vector2i(2, 12), Vector2i(2, 13), Vector2i(5, 12), Vector2i(2, 16), Vector2i(4, 16), Vector2i(5, 16),
-	Vector2i(12, 12), Vector2i(17, 12), Vector2i(12, 15), Vector2i(17, 15),
-	Vector2i(25, 13), Vector2i(26, 13), Vector2i(25, 14), Vector2i(26, 14),
-	Vector2i(12, 2), Vector2i(17, 2), Vector2i(12, 5), Vector2i(17, 5),
-	Vector2i(12, 24), Vector2i(17, 24),
-	Vector2i(1, 17), Vector2i(6, 17), Vector2i(6, 11), Vector2i(1, 11),
-	Vector2i(11, 11), Vector2i(18, 11), Vector2i(11, 16), Vector2i(18, 16),
-	Vector2i(23, 10), Vector2i(28, 10), Vector2i(23, 17), Vector2i(28, 17),
-	Vector2i(11, 1), Vector2i(18, 1), Vector2i(11, 6), Vector2i(18, 6),
-	Vector2i(12, 20), Vector2i(17, 20),
+	Vector2i(3, 1), Vector2i(8, 1), Vector2i(1, 3), Vector2i(9, 8), Vector2i(21, 1), Vector2i(2, 26), Vector2i(9, 16), Vector2i(33, 17), Vector2i(33, 18), Vector2i(42, 17), Vector2i(19, 10), Vector2i(27, 8), Vector2i(38, 7), Vector2i(41, 3), Vector2i(36, 1), Vector2i(16, 3), Vector2i(28, 18), Vector2i(17, 10), Vector2i(19, 25), Vector2i(27, 3), Vector2i(26, 36), Vector2i(42, 7), Vector2i(24, 25), Vector2i(24, 16), Vector2i(1, 8), Vector2i(17, 34), Vector2i(38, 26),
+	Vector2i(17, 38), Vector2i(26, 38), Vector2i(17, 31), Vector2i(18, 31), Vector2i(26, 31), Vector2i(25, 31),
+	Vector2i(17, 36), Vector2i(18, 19), Vector2i(25, 19), Vector2i(18, 22), Vector2i(25, 22), Vector2i(15, 16),
+	Vector2i(17, 16), Vector2i(26, 16), Vector2i(17, 25), Vector2i(28, 16), Vector2i(15, 25), Vector2i(28, 25),
+	Vector2i(26, 25), Vector2i(15, 23), Vector2i(28, 23), Vector2i(15, 18), Vector2i(4, 20), Vector2i(5, 20),
+	Vector2i(1, 19), Vector2i(7, 23), Vector2i(10, 26), Vector2i(4, 24), Vector2i(1, 16), Vector2i(2, 16),
+	Vector2i(8, 16), Vector2i(1, 26), Vector2i(8, 26), Vector2i(10, 16), Vector2i(9, 24), Vector2i(1, 22),
+	Vector2i(1, 23), Vector2i(37, 20), Vector2i(38, 20), Vector2i(37, 21), Vector2i(38, 21), Vector2i(33, 15),
+	Vector2i(34, 15), Vector2i(42, 26), Vector2i(41, 15), Vector2i(42, 20), Vector2i(33, 26), Vector2i(42, 23),
+	Vector2i(33, 23), Vector2i(18, 3), Vector2i(25, 3), Vector2i(16, 1), Vector2i(27, 10), Vector2i(27, 1),
+	Vector2i(19, 1), Vector2i(16, 10), Vector2i(24, 1), Vector2i(25, 8), Vector2i(18, 8), Vector2i(25, 10),
+	Vector2i(16, 8), Vector2i(1, 1), Vector2i(2, 1), Vector2i(4, 1), Vector2i(5, 1), Vector2i(7, 1),
+	Vector2i(9, 1), Vector2i(3, 3), Vector2i(7, 3), Vector2i(9, 9), Vector2i(1, 9), Vector2i(8, 9),
+	Vector2i(1, 6), Vector2i(34, 1), Vector2i(35, 1), Vector2i(33, 1), Vector2i(41, 1), Vector2i(42, 1),
+	Vector2i(35, 3), Vector2i(39, 3), Vector2i(40, 6), Vector2i(35, 7), Vector2i(42, 9), Vector2i(33, 9),
+	Vector2i(10, 28), Vector2i(32, 28),
 ]
 ## Чем заняты особые клетки; остальные получают предмет по комнате: ящики, колонны, клетки.
 const FURNITURE: Dictionary[Vector2i, StringName] = {
-	Vector2i(1, 17): &"rack", Vector2i(5, 16): &"forklift", Vector2i(5, 12): &"robot", Vector2i(1, 11): &"rack",
-	Vector2i(12, 15): &"bench", Vector2i(17, 12): &"bench", Vector2i(18, 11): &"fridge", Vector2i(11, 16): &"vending",
-	Vector2i(11, 11): &"rack", Vector2i(18, 16): &"servers",
-	Vector2i(23, 10): &"servers", Vector2i(28, 10): &"generator", Vector2i(23, 17): &"vat", Vector2i(28, 17): &"servers",
-	Vector2i(12, 2): &"tank_head", Vector2i(17, 2): &"tank_monkey", Vector2i(12, 5): &"tank_hand", Vector2i(17, 5): &"table",
-	Vector2i(12, 20): &"suits", Vector2i(17, 20): &"shower",
+	Vector2i(3, 1): &"shelf", Vector2i(8, 1): &"shelf", Vector2i(1, 3): &"shelf", Vector2i(9, 8): &"shelf", Vector2i(21, 1): &"shelf", Vector2i(2, 26): &"bananas", Vector2i(9, 16): &"bananas", Vector2i(33, 17): &"rack", Vector2i(33, 18): &"rack", Vector2i(42, 17): &"bench", Vector2i(19, 10): &"bench", Vector2i(27, 8): &"bench", Vector2i(38, 7): &"dining", Vector2i(41, 3): &"dining", Vector2i(36, 1): &"stove", Vector2i(16, 3): &"servers", Vector2i(28, 18): &"servers", Vector2i(17, 10): &"centrifuge", Vector2i(19, 25): &"centrifuge", Vector2i(27, 3): &"gurney", Vector2i(26, 36): &"gurney", Vector2i(42, 7): &"desk", Vector2i(24, 25): &"desk", Vector2i(24, 16): &"fridge", Vector2i(1, 8): &"copier", Vector2i(17, 34): &"copier", Vector2i(38, 26): &"wheel",
+	Vector2i(17, 31): &"suits", Vector2i(18, 31): &"suits", Vector2i(26, 31): &"shower", Vector2i(25, 31): &"gurney",
+	Vector2i(17, 36): &"desk", Vector2i(15, 16): &"rack", Vector2i(17, 16): &"bench", Vector2i(26, 16): &"bench",
+	Vector2i(17, 25): &"bench", Vector2i(28, 16): &"fridge", Vector2i(15, 25): &"vending", Vector2i(28, 25): &"servers",
+	Vector2i(26, 25): &"centrifuge", Vector2i(15, 23): &"copier", Vector2i(28, 23): &"desk", Vector2i(15, 18): &"wheel",
+	Vector2i(1, 16): &"rack", Vector2i(2, 16): &"rack", Vector2i(8, 16): &"rack", Vector2i(1, 26): &"rack",
+	Vector2i(8, 26): &"rack", Vector2i(10, 16): &"robot", Vector2i(9, 24): &"forklift", Vector2i(1, 22): &"bananas",
+	Vector2i(1, 23): &"bananas", Vector2i(33, 15): &"servers", Vector2i(34, 15): &"servers", Vector2i(42, 26): &"servers",
+	Vector2i(41, 15): &"generator", Vector2i(42, 20): &"generator", Vector2i(33, 26): &"vat", Vector2i(42, 23): &"vat",
+	Vector2i(33, 23): &"desk", Vector2i(16, 1): &"tank_head", Vector2i(27, 10): &"tank_head", Vector2i(27, 1): &"tank_monkey",
+	Vector2i(19, 1): &"tank_monkey", Vector2i(16, 10): &"tank_hand", Vector2i(24, 1): &"tank_hand", Vector2i(25, 8): &"table",
+	Vector2i(18, 8): &"gurney", Vector2i(25, 10): &"bench", Vector2i(16, 8): &"wheel", Vector2i(1, 1): &"shelf",
+	Vector2i(2, 1): &"shelf", Vector2i(4, 1): &"shelf", Vector2i(5, 1): &"shelf", Vector2i(7, 1): &"shelf",
+	Vector2i(9, 1): &"shelf", Vector2i(3, 3): &"shelf", Vector2i(7, 3): &"shelf", Vector2i(9, 9): &"shelf",
+	Vector2i(1, 9): &"desk", Vector2i(8, 9): &"desk", Vector2i(1, 6): &"copier", Vector2i(34, 1): &"stove",
+	Vector2i(35, 1): &"stove", Vector2i(33, 1): &"fridge", Vector2i(41, 1): &"vending", Vector2i(42, 1): &"vending",
+	Vector2i(35, 3): &"dining", Vector2i(39, 3): &"dining", Vector2i(40, 6): &"dining", Vector2i(35, 7): &"dining",
+	Vector2i(42, 9): &"bananas", Vector2i(33, 9): &"shelf", Vector2i(10, 28): &"bananas", Vector2i(32, 28): &"gurney",
 }
 
 var _floor: Dictionary[Vector2i, bool] = {}

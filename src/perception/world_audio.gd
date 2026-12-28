@@ -5,8 +5,9 @@ extends Node3D
 const STEP_LENGTH: float = 2.1
 const WINDUP_SOUNDS: Dictionary[StringName, StringName] = {
 	&"sneeze": &"inhale", &"leap": &"crouch", &"tongue": &"tongue", &"darkness": &"darkness",
+	&"charge": &"charge", &"roar": &"roar", &"stomp": &"crouch",
 }
-const HIT_SOUNDS: Dictionary[StringName, StringName] = {&"sneeze": &"sneeze", &"tongue": &"hit"}
+const HIT_SOUNDS: Dictionary[StringName, StringName] = {&"sneeze": &"sneeze", &"tongue": &"hit", &"swipe": &"boomerang", &"throw": &"barrel", &"charge": &"heavy_hit", &"roar": &"roar"}
 
 var _session: Session
 var _human: Types.Role
@@ -53,8 +54,12 @@ func _connect_events() -> void:
 			_at_player(&"hurt", target))
 	EventBus.ability_used.connect(func(id: StringName, _role: Types.Role, point: Vector3) -> void: _play(id, point, 3.0))
 	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
+		if kind == &"crash":
+			_play(&"crash", _session.hunter.global_position, 8.0)
 		if kind == &"slip":
 			_play(&"slam", _session.hunter.global_position, 4.0))
+	EventBus.lights_restored.connect(func() -> void: _at_player(&"light", Types.Role.BLIND))
+	EventBus.player_knocked.connect(func(role: Types.Role, _push: Vector3) -> void: _at_player(&"dodge", role))
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void:
 		_play(&"critical", _session.hunter.global_position, 5.0))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void:

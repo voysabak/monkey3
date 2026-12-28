@@ -68,7 +68,7 @@ func _play(role: Types.Role) -> void:
 func _read(game: Game, role: Types.Role, title: String) -> void:
 	var me: Player = game.session.players[role]
 	var before: Vector3 = me.global_position
-	me.global_position = Lore.point_of(Lore.DOCS[0])
+	me.global_position = Lore.point_of(Lore.placed()[0])
 	var panel: LorePanel = _find(game, func(node: Node) -> bool: return node is LorePanel) as LorePanel
 	await _tap(KEY_E)
 	_check(panel.visible, title + ": E открывает документ")

@@ -11,8 +11,12 @@ extends Resource
 @export var arc: float
 @export var damage: int
 @export var cooldown: float
-## С какого по счёту монстра матча атака доступна.
-@export var first_monster: int = 1
-@export var rage_only: bool = false
+## С какой фазы боя доступна: 1 — сразу, 2 — ранен, 3 — в ярости.
+@export var phase: int = 1
+## Сколько ударов в серии.
+@export var hits: int = 1
+## Насколько сильно отбрасывает: вдаль и вверх, м/с.
+@export var knock: float
+@export var lift: float
 @export var effect_seconds: float
 @export var effect_power: float

@@ -40,7 +40,7 @@ func test_laser_burns_only_in_front() -> void:
 		for index: int in 120:
 			blind.look_toward(session.hunter.global_position if faces else blind.global_position + Vector3(0, 0, 5))
 			await TestWorld.step(0.01)
-		check_equal(session.hunter.health < 1000, faces, "лазер попал: %s" % faces)
+		check_equal(session.hunter.health < 1200, faces, "лазер попал: %s" % faces)
 		TestWorld.destroy(session)
 
 
@@ -50,11 +50,11 @@ func test_ears_find_monster_behind_walls() -> void:
 	session.hunter.global_position = session.level.room_center(LevelInfo.ISOLATOR)
 	session.request_ability(D, 0)
 	for index: int in 60 * 8:
-		if session.hunter.health < 1000:
+		if session.hunter.health < 1200:
 			break
 		await TestWorld.step(0.01)
-	check(session.hunter.health < 1000, "уши долетели")
-	check(session.hunter.health >= 950, "урон ушей ниже удара слепой")
+	check(session.hunter.health < 1200, "уши долетели")
+	check(session.hunter.health >= 1150, "урон ушей ниже удара слепой")
 	TestWorld.destroy(session)
 
 
@@ -78,7 +78,7 @@ func test_boomerang_can_hit_twice() -> void:
 	session.hunter.weak_side = Types.Side.LEFT
 	session.request_ability(B, 1)
 	await TestWorld.step(2.0)
-	check(session.hunter.health <= 1000 - 220 * 0.95, "туда и обратно")
+	check(session.hunter.health <= 1200 - 220 * 0.95, "туда и обратно")
 	check(session.abilities.flyers.is_empty(), "бита вернулась")
 	TestWorld.destroy(session)
 

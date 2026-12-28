@@ -23,10 +23,13 @@ const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 н�
 const STUN_TEXT: Dictionary[StringName, String] = {
 	&"dance": "Монстр танцует! Бейте!", &"slip": "Поскользнулся! Бейте!",
 	&"ears": "Уши попали! Монстр оглушён", &"scream": "Монстра снесло криком!",
+	&"crash": "Врезался в стену! Бейте, пока оглушён",
 }
 const REASONS: Dictionary[StringName, String] = {
 	&"health": "Отряд повержен", &"time": "Время вышло", &"evacuated": "Вы выбрались",
 }
+
+const BOSS_NAMES: Array[String] = ["ВИКТОР ПАЛЫЧ", "ВТОРОЙ ВИКТОР ПАЛЫЧ", "ПОСЛЕДНИЙ ВИКТОР ПАЛЫЧ"]
 
 var session: Session
 var human: HumanControl
@@ -64,8 +67,10 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
 	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
 		notice(STUN_TEXT.get(kind, ""), 1.6))
-	EventBus.lights_out.connect(func(_seconds: float) -> void:
-		notice("Монстр почуял вас в темноте" if _role == Types.Role.BLIND else "Свет погас! Слушайте слепую", 2.5))
+	EventBus.lights_restored.connect(func() -> void: notice("Свет вернулся! Слепая заткнула монстра", 2.5))
+	EventBus.enemy_phase.connect(func(_id: int, phase: int) -> void:
+		if phase == 2:
+			notice("Монстр ранен и злится: новые атаки!", 2.5))
 	EventBus.player_slimed.connect(func(role: Types.Role, seconds: float) -> void:
 		if role == _role:
 			_slime = 1.0
@@ -105,6 +110,9 @@ func _on_enemy_attack(_id: int, target: Types.Role, avoided: bool) -> void:
 
 ## Почему удар прошёл: без этого тайминг доджа не выучить.
 func _explain_hit() -> void:
+	if human.player.session.hunter.attack_id == &"charge":
+		notice("Таран! От него прыгают вбок", 2.0)
+		return
 	var ago: float = human.player.seconds_since_dodge()
 	if ago < 1.2 and ago > session.stats.get_value(_role, &"dodge_window"):
 		notice("Слишком рано! Уклоняйтесь в последний миг", 2.0)
@@ -172,6 +180,9 @@ func _draw() -> void:
 			var inset: float = index * 14.0
 			draw_rect(Rect2(Vector2.ONE * inset, size - Vector2.ONE * inset * 2.0),
 					Color(0.8, 0.02, 0.02, _hurt * (0.5 - index * 0.08)), false, 14.0)
+	if session.is_dark() and _role != Types.Role.BLIND:
+		for index: int in 8:
+			draw_rect(Rect2(Vector2.ONE * index * 16.0, size - Vector2.ONE * index * 32.0), Color(0.25, 0.0, 0.0, 0.4 - index * 0.045), false, 16.0)
 	if _slime > 0.0:
 		_draw_slime()
 	if _role == Types.Role.BLIND and session.abilities.is_laser_on():
@@ -179,6 +190,9 @@ func _draw() -> void:
 	_draw_team()
 	_draw_objective()
 	_draw_markers()
+	_draw_boss()
+	if session.is_dark():
+		_draw_darkness(middle)
 	_draw_crosshair(middle)
 	_draw_cooldowns()
 	if session.clock < _speech_until:
@@ -197,7 +211,38 @@ func _draw() -> void:
 	elif not Lore.nearest(human.player.global_position).is_empty():
 		_text(middle + Vector2(0, 90), "E — понюхать бумагу" if _role == Types.Role.BLIND else "E — прочитать", 20, UiKit.INK)
 	if session.clock < _announce_until and _role != Types.Role.DEAF:
-		_text(Vector2(middle.x, 112), "Громкоговоритель: «%s»" % _announce, 19, Color(0.75, 0.9, 0.8))
+		_text(Vector2(middle.x, 158), "Громкоговоритель: «%s»" % _announce, 19, Color(0.75, 0.9, 0.8))
+
+
+## Имя и здоровье босса с засечками фаз.
+func _draw_boss() -> void:
+	var hunter: Hunter = session.hunter
+	if hunter == null or not hunter.is_alive() or not (hunter.is_fighting() or hunter.health < hunter.data.max_health):
+		return
+	var bar := Rect2(size.x * 0.5 - 270, 108, 540, 13)
+	var part: float = float(hunter.health) / hunter.data.max_health
+	_text(Vector2(size.x * 0.5, 101), BOSS_NAMES[mini(hunter.id, 3) - 1], 19, Color(1.0, 0.45, 0.35))
+	draw_rect(bar.grow(3), Color(0, 0, 0, 0.65))
+	var color: Color = [Color(0.75, 0.12, 0.1), Color(0.9, 0.35, 0.05), Color(1.0, 0.1, 0.25)][hunter.phase - 1]
+	if hunter.phase == 3:
+		color = color.lightened(0.25 + 0.25 * sin(session.clock * 9.0))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * part, bar.size.y)), color)
+	for mark: float in [hunter.data.phase_two_health, hunter.data.rage_health]:
+		draw_rect(Rect2(bar.position + Vector2(bar.size.x * mark - 1, -3), Vector2(3, bar.size.y + 6)), UiKit.INK)
+
+
+## Что делает темнота и как из неё выйти.
+func _draw_darkness(middle: Vector2) -> void:
+	var left: float = session.lights_out_until - session.clock
+	var hits: String = "ещё 1 попадание" if session.dark_hits_left == 1 else "%d попадания" % session.dark_hits_left
+	_text(Vector2(middle.x, size.y * 0.30), "ТЕМНОТА  %d с" % ceili(left), 34, Color(1.0, 0.25, 0.2))
+	_text(Vector2(middle.x, size.y * 0.30 + 30), "Его удары вдвое больнее", 21, UiKit.INK)
+	var text: String = "Вам темнота не мешает! %s — и свет вернётся" % hits.capitalize().replace(" Попад", " попад")
+	if _role == Types.Role.DEAF:
+		text = "Слабого места не видно. Наводите слепую: %s — и свет вернётся" % hits
+	elif _role == Types.Role.MUTE:
+		text = "Держитесь слепой, отвлекайте монстра: %s слепой — и свет вернётся" % hits
+	_text(Vector2(middle.x, size.y * 0.30 + 58), text, 21, Types.ROLE_COLORS[Types.Role.BLIND].lightened(0.3))
 
 
 ## Сопли монстра стекают по экрану.

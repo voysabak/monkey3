@@ -40,7 +40,7 @@ func setup(new_player: Player, human_role: Types.Role) -> void:
 	session = player.session
 	human = human_role
 	_agent = PathAgent.new(session.level, Player.RADIUS)
-	_follow_offset = Vector3(1.4 if player.role == Types.Role.DEAF else -1.4, 0, 1.2)
+	_follow_offset = Vector3(1.7 if player.role == Types.Role.DEAF else -1.7, 0, 1.9)
 	EventBus.enemy_windup_started.connect(_on_windup)
 	EventBus.gesture_shown.connect(_on_gesture)
 	EventBus.phase_changed.connect(_on_phase_changed)
@@ -59,7 +59,7 @@ func _physics_process(_delta: float) -> void:
 	if session.clock >= _dodge_at:
 		_dodge_at = INF
 		if session.hunter != null:
-			session.request_dodge(player.role, player.global_position - session.hunter.global_position)
+			session.request_dodge(player.role, session.hunter.escape_direction(player))
 	if _enemy_near():
 		if _fight_since < 0.0:
 			_fight_since = session.clock
@@ -86,10 +86,15 @@ func _enemy_near() -> bool:
 
 func _fight() -> void:
 	_use_abilities()
+	var hunter: Hunter = session.hunter
+	# Выходит из опасной зоны. Слепая под командой человека сама этого не делает.
+	if hunter.windup_progress > 0.3 and hunter.attack_id not in [&"slam", &"swipe"] and hunter.threatens(player.role) \
+			and not (player.role == Types.Role.BLIND and human == Types.Role.DEAF):
+		_steer(hunter.escape_direction(player))
+		return
 	if player.role == Types.Role.BLIND:
 		_fight_as_blind()
 		return
-	var hunter: Hunter = session.hunter
 	var point: Vector3 = hunter.global_position
 	var distance: float = player.global_position.distance_to(point)
 	player.look_toward(point, 0.2)
@@ -101,7 +106,7 @@ func _fight() -> void:
 			_lure_at = session.clock + session.rng.randf_range(2.5, 5.0)
 		if session.clock >= _lure_at and hunter.state == Hunter.State.CHASE and _throw_lure(point):
 			_lure_at = session.clock + 18.0
-	if hunter.state == Hunter.State.STAGGER and distance < 6.0:
+	if hunter.state == Hunter.State.STAGGER and distance < 7.0:
 		if distance > 2.3:
 			_walk(point, false)
 		else:
@@ -214,8 +219,7 @@ func _on_command(command: Types.Command) -> void:
 		Types.Command.ATTACK:
 			_swing_ordered_until = session.clock + 1.5
 		Types.Command.DODGE:
-			var from: Vector3 = session.hunter.global_position if session.hunter != null else player.global_position + player.forward()
-			session.request_dodge(player.role, player.global_position - from)
+			session.request_dodge(player.role, session.hunter.escape_direction(player) if session.hunter != null else -player.forward())
 		_:
 			_order = command
 			_command_until = session.clock + 4.0
@@ -358,6 +362,10 @@ func _speak() -> void:
 func _guide_attack(blind: Player, hunter: Hunter) -> void:
 	var point: Vector3 = hunter.global_position
 	var open: bool = hunter.is_distracted() or hunter.state == Hunter.State.STAGGER or hunter.target != Types.Role.BLIND
+	if session.is_dark():
+		EventBus.bot_pointed.emit(point)
+		_say("Темно! Бей ты, свет вернётся!", 1.3)
+		return
 	if open and not hunter.is_weak_from(blind.global_position) \
 			and session.level.is_walkable(point + hunter.weak_direction() * 2.0):
 		var spot: Vector3 = point + hunter.weak_direction() * 2.0

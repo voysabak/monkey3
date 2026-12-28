@@ -74,6 +74,10 @@ func _ready() -> void:
 	session.request_echo(Types.Role.BLIND)
 	await _wait(0.45)
 	await _shot("fight")
+	session.start_darkness(10.0, 2)
+	await _wait(0.6)
+	await _shot("dark")
+	session.lights_out_until = -1.0
 	hunter.receive_hit(Types.Role.BLIND, 5000)
 	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))
 	await _wait(0.3)
@@ -94,6 +98,10 @@ func _ready() -> void:
 		session.request_echo(Types.Role.BLIND)
 		await _wait(0.45)
 		await _shot(String(room))
+	me.global_position = Lore.point_of(Lore.placed()[13])
+	(_find_panel(_game) as LorePanel).toggle()
+	await _wait(0.5)
+	await _shot("lore")
 	session.match_state.damage_team(9)
 	await _wait(0.3)
 	await _shot("result")
@@ -107,3 +115,7 @@ func _wait(seconds: float) -> void:
 func _shot(title: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%d-%s.jpg" % [_out, _role, title], 0.85)
+
+
+func _find_panel(node: Node) -> Node:
+	return node.find_children("*", "LorePanel", true, false)[0]
