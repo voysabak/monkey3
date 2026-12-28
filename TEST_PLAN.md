@@ -3,8 +3,10 @@
 Основан на GDD §14. 
 
 ```
-./tools/test.sh    # модульные тесты и самопроверка раннера
+./tools/test.sh    # правила игры и путь игрока за все роли
 ./tools/build.sh   # сборки Linux и Windows в build/
+./tools/autoplay.sh      # 20 полных матчей ботов
+./tools/shots.sh ПАПКА   # снимки экрана всех ролей без окна
 ./tools/voice_probe.sh   # замер голоса между копиями игры, ~30 с
 # Steam: проверка функций; с "-- --online" создаёт приватное лобби (нужен запущенный Steam)
 godot --headless --path . res://tests/net/steam_probe.tscn

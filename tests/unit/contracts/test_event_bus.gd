@@ -6,6 +6,7 @@ const EXPECTED: Array[String] = [
 	"enemy_windup_started", "enemy_attack_resolved", "enemy_damaged", "enemy_died",
 	"marker_placed", "marker_removed", "gesture_shown", "note_updated",
 	"loot_spawned", "vote_updated", "vote_finished", "upgrade_applied", "match_ended",
+	"dodge_failed", "echo_pulsed", "bot_spoke",
 ]
 
 

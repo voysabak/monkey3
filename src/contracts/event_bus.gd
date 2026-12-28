@@ -22,3 +22,15 @@ signal vote_updated(voted: Array[Types.Role])
 signal vote_finished(winner: Types.Role)
 signal upgrade_applied(role: Types.Role)
 signal match_ended(victory: bool, reason: StringName)
+signal dodge_failed(role: Types.Role)
+signal echo_pulsed(origin: Vector3)
+## Реплика глухой-напарницы: замена голосового чата в игре с ботами.
+signal bot_spoke(role: Types.Role, text: String)
+
+
+## Отключает слушателей прошлого матча. Вызывается перед созданием нового.
+func reset() -> void:
+	for item: Dictionary in (get_script() as GDScript).get_script_signal_list():
+		var event := Signal(self, StringName(item["name"]))
+		for connection: Dictionary in event.get_connections():
+			event.disconnect(connection["callable"] as Callable)

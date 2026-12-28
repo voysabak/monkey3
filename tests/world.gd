@@ -1,0 +1,41 @@
+class_name TestWorld
+extends RefCounted
+## Настоящий матч без ботов и экрана для проверки правил.
+
+
+static func create() -> Session:
+	EventBus.reset()
+	var session := Session.new()
+	session.rng.seed = 1
+	(Engine.get_main_loop() as SceneTree).root.add_child(session)
+	session.setup()
+	session.match_state.start()
+	return session
+
+
+static func destroy(session: Session) -> void:
+	EventBus.reset()
+	session.free()
+
+
+## Ставит игрока на расстоянии distance к югу от монстра, лицом к нему.
+static func face(session: Session, role: Types.Role, distance: float) -> Player:
+	var player: Player = session.players[role]
+	player.global_position = session.hunter.global_position + Vector3(0, 0, distance)
+	player.look_toward(session.hunter.global_position)
+	return player
+
+
+## Убирает игрока туда, где монстр его не видит.
+static func hide(session: Session, role: Types.Role) -> void:
+	session.players[role].global_position = session.level.room_center(LevelInfo.AIRLOCK) + Vector3(role, 0, 0)
+
+
+static func kill_hunter(session: Session) -> void:
+	session.hunter.receive_hit(Types.Role.BLIND, session.hunter.health)
+
+
+static func step(seconds: float) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for index: int in ceili(seconds * Engine.physics_ticks_per_second):
+		await tree.physics_frame

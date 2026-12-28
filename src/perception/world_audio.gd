@@ -1,0 +1,110 @@
+class_name WorldAudio
+extends Node3D
+## Озвучивает события матча. Глухая не слышит ничего: общий звук выключен целиком.
+
+const STEP_LENGTH: float = 2.1
+
+var _session: Session
+var _human: Types.Role
+var _steps: Dictionary[Node3D, float] = {}
+var _growl: AudioStreamPlayer3D
+var _loot: AudioStreamPlayer3D
+var _next_beep: Dictionary[Types.MarkerKind, float] = {}
+
+
+func setup(session: Session, human: Types.Role) -> void:
+	_session = session
+	_human = human
+	_growl = _loop(&"growl", 24.0)
+	_loot = _loop(&"loot", 16.0)
+	var ambience := AudioStreamPlayer.new()
+	ambience.stream = SoundBank.sound(&"ambience")
+	ambience.volume_db = -14.0
+	add_child(ambience)
+	ambience.play()
+	_connect_events()
+	apply_volume(human)
+
+
+static func apply_volume(human: Types.Role) -> void:
+	AudioServer.set_bus_mute(0, human == Types.Role.DEAF)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, GameSettings.volume)))
+
+
+func _connect_events() -> void:
+	EventBus.player_attacked.connect(func(role: Types.Role, hit: bool) -> void:
+		var id: StringName = (&"heavy_hit" if role == Types.Role.BLIND else &"hit") if hit else &"swing"
+		_at_player(id, role))
+	EventBus.player_dodged.connect(func(role: Types.Role) -> void: _at_player(&"dodge", role))
+	EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void:
+		_play(&"windup", _session.hunter.global_position, 6.0))
+	EventBus.enemy_attack_resolved.connect(func(_id: int, target: Types.Role, avoided: bool) -> void:
+		_play(&"slam", _session.hunter.global_position, 4.0)
+		if not avoided:
+			_at_player(&"hurt", target))
+	EventBus.enemy_died.connect(func(_id: int, point: Vector3) -> void: _play(&"death", point, 6.0))
+	EventBus.upgrade_applied.connect(func(role: Types.Role) -> void: _at_player(&"upgrade", role))
+	EventBus.bot_spoke.connect(func(role: Types.Role, _text: String) -> void: _at_player(&"chatter", role))
+	EventBus.note_updated.connect(func(_id: int) -> void: _at_player(&"note", _human))
+	EventBus.echo_pulsed.connect(func(origin: Vector3) -> void:
+		if _human == Types.Role.BLIND:
+			_play(&"echo", origin, -4.0))
+
+
+func _physics_process(_delta: float) -> void:
+	for player: Player in _session.players.values():
+		_track_steps(player, player.velocity, &"step", -4.0)
+	var hunter: Hunter = _session.hunter
+	var alive: bool = hunter != null and hunter.is_alive() and _session.is_running()
+	if alive:
+		_track_steps(hunter, hunter.velocity, &"stomp", 5.0)
+		_growl.global_position = hunter.global_position + Vector3.UP * 1.8
+	_toggle(_growl, alive)
+	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
+	_toggle(_loot, _session.has_loot())
+	for kind: Types.MarkerKind in Types.MarkerKind.values():
+		if _session.markers.is_active(kind) and _session.clock >= _next_beep.get(kind, 0.0):
+			_next_beep[kind] = _session.clock + (0.9 if kind == Types.MarkerKind.ROUTE else 0.5)
+			_play(&"route" if kind == Types.MarkerKind.ROUTE else &"combat", _session.markers.positions[kind], 2.0)
+
+
+func _track_steps(body: Node3D, velocity: Vector3, id: StringName, volume: float) -> void:
+	_steps[body] = _steps.get(body, 0.0) + velocity.length() * get_physics_process_delta_time()
+	if _steps[body] >= STEP_LENGTH:
+		_steps[body] = 0.0
+		_play(id, body.global_position, volume)
+
+
+func _toggle(player: AudioStreamPlayer3D, on: bool) -> void:
+	if player.playing != on:
+		player.playing = on
+
+
+func _loop(id: StringName, reach: float) -> AudioStreamPlayer3D:
+	var player: AudioStreamPlayer3D = _speaker(id, reach)
+	add_child(player)
+	return player
+
+
+func _at_player(id: StringName, role: Types.Role) -> void:
+	_play(id, _session.players[role].global_position + _session.players[role].forward() * 0.3, 0.0)
+
+
+func _play(id: StringName, point: Vector3, volume: float) -> void:
+	if not is_inside_tree():
+		return
+	var player: AudioStreamPlayer3D = _speaker(id, 32.0)
+	player.volume_db = volume
+	player.pitch_scale = randf_range(0.94, 1.06)
+	add_child(player)
+	player.global_position = point + Vector3.UP * 0.8
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+func _speaker(id: StringName, reach: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = SoundBank.sound(id)
+	player.max_distance = reach
+	player.unit_size = 5.0
+	return player

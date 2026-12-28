@@ -4,6 +4,8 @@ extends Node
 
 
 func _ready() -> void:
+	# Дерево ещё занято созданием этой сцены; миры тестов добавляются со следующего кадра.
+	await get_tree().process_frame
 	var root: String = "res://tests/unit"
 	if "--selftest" in OS.get_cmdline_user_args():
 		root = "res://tests/selftest"

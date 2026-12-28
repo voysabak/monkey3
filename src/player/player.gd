@@ -1,0 +1,138 @@
+class_name Player
+extends CharacterBody3D
+## Тело обезьяны. Кто им управляет — человек или бот — тело не знает.
+
+const EYE_HEIGHT: float = 1.45
+const RADIUS: float = 0.4
+const SPACING: float = 1.3
+
+var role: Types.Role
+var session: Session
+var yaw: float = 0.0
+var pitch: float = 0.0
+## Желаемое движение: x — вправо, y — вперёд.
+var wish: Vector2 = Vector2.ZERO
+var gesture_until: float = -1.0
+var gesture: Types.Gesture
+
+var _attack_ready_at: float = 0.0
+var _dodge_ready_at: float = 0.0
+var _dodge_started: float = -100.0
+var _dodge_direction: Vector3 = Vector3.ZERO
+
+
+func setup(new_session: Session, new_role: Types.Role) -> void:
+	session = new_session
+	role = new_role
+	name = "Player%d" % role
+	collision_layer = 2
+	collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = RADIUS
+	capsule.height = 1.6
+	shape.shape = capsule
+	shape.position.y = 0.8
+	add_child(shape)
+
+
+func forward() -> Vector3:
+	return Vector3(-sin(yaw), 0.0, -cos(yaw))
+
+
+func right() -> Vector3:
+	return Vector3(cos(yaw), 0.0, -sin(yaw))
+
+
+func look_toward(point: Vector3, weight: float = 1.0) -> void:
+	var offset: Vector3 = point - global_position
+	yaw = lerp_angle(yaw, atan2(-offset.x, -offset.z), weight)
+
+
+func attack_cooldown_left() -> float:
+	return maxf(0.0, _attack_ready_at - session.clock)
+
+
+func dodge_cooldown_left() -> float:
+	return maxf(0.0, _dodge_ready_at - session.clock)
+
+
+func can_see(point: Vector3, distance: float, arc: float) -> bool:
+	return is_in_cone(global_position, forward(), point, distance, arc) \
+			and session.level.has_line(global_position, point)
+
+
+func attack() -> bool:
+	if attack_cooldown_left() > 0.0:
+		return false
+	_attack_ready_at = session.clock + session.stats.get_value(role, &"attack_cooldown")
+	var hunter: Hunter = session.hunter
+	var hit: bool = hunter != null and hunter.is_alive() and can_see(
+			hunter.global_position, session.stats.get_value(role, &"attack_range"),
+			session.stats.get_value(role, &"attack_arc"))
+	if hit:
+		hunter.receive_hit(role, int(session.stats.get_value(role, &"attack_damage")))
+	EventBus.player_attacked.emit(role, hit)
+	return true
+
+
+func dodge(direction: Vector3) -> bool:
+	if dodge_cooldown_left() > 0.0:
+		return false
+	direction.y = 0.0
+	_dodge_direction = direction.normalized() if direction.length() > 0.1 else -forward()
+	_dodge_started = session.clock
+	_dodge_ready_at = session.clock + session.stats.get_value(role, &"dodge_cooldown")
+	EventBus.player_dodged.emit(role)
+	return true
+
+
+## Вызывается в момент удара монстра. true — урона нет.
+func resolve_incoming(attacker: Vector3) -> bool:
+	return is_dodge_valid(session.clock - _dodge_started, session.stats.get_value(role, &"dodge_window"),
+			_dodge_direction, attacker - global_position)
+
+
+## Додж спасает внутри окна, если рывок был не в сторону монстра (Q-02).
+static func is_dodge_valid(elapsed: float, window: float, direction: Vector3, to_attacker: Vector3) -> bool:
+	to_attacker.y = 0.0
+	return elapsed >= 0.0 and elapsed <= window + 0.0001 \
+			and direction.dot(to_attacker.normalized()) < cos(deg_to_rad(45.0))
+
+
+static func is_in_cone(from: Vector3, facing: Vector3, point: Vector3, distance: float, arc: float) -> bool:
+	var offset: Vector3 = point - from
+	offset.y = 0.0
+	if offset.length() > distance:
+		return false
+	return offset.length() < 0.3 or facing.dot(offset.normalized()) >= cos(deg_to_rad(arc))
+
+
+## Обезьяны мягко расталкивают друг друга, чтобы никто не стоял внутри соседа.
+func _separation() -> Vector3:
+	var push := Vector3.ZERO
+	for other: Player in session.players.values():
+		var offset: Vector3 = global_position - other.global_position
+		offset.y = 0.0
+		if other != self and offset.length() < SPACING:
+			var away: Vector3 = offset.normalized() if offset.length() > 0.01 else right() * (role - 2.1)
+			push += away * (SPACING - offset.length()) * 5.0
+	return push
+
+
+func _physics_process(_delta: float) -> void:
+	if not session.is_running():
+		velocity = Vector3.ZERO
+		return
+	if session.clock - _dodge_started < session.stats.get_value(role, &"dodge_duration"):
+		velocity = _dodge_direction * session.stats.get_value(role, &"dodge_speed")
+	else:
+		var input: Vector2 = wish.limit_length(1.0)
+		var speed: float = session.stats.get_value(role, &"move_speed")
+		if input.y < -0.1:
+			speed *= session.stats.get_value(role, &"back_speed_factor")
+		velocity = (right() * input.x + forward() * input.y) * speed
+	velocity += _separation()
+	move_and_slide()
+	global_position.y = 0.0
+	rotation.y = yaw

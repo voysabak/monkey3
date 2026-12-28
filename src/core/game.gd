@@ -1,0 +1,170 @@
+class_name Game
+extends Node3D
+## Собирает матч: мир, напарников, управление, звук и экраны.
+
+signal finished_to_menu
+signal retry
+
+var session: Session = Session.new()
+var human_role: Types.Role
+var bots: Array[BotBrain] = []
+var human: HumanControl
+var hud: Hud
+var map: MapView
+var notes: NotesPanel
+var vote: VotePanel
+var message: MessagePanel
+var _shown_hunter: Hunter
+
+
+## NONE — матч без человека, для автоматической проверки.
+func start(role: Types.Role, random_seed: int = -1) -> void:
+	human_role = role
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	EventBus.reset()
+	if random_seed >= 0:
+		session.rng.seed = random_seed
+	else:
+		session.rng.randomize()
+	session.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(session)
+	session.setup()
+	_environment()
+	for player: Player in session.players.values():
+		if player.role == role:
+			continue
+		player.add_child(MonkeyModel.create(player))
+		var bot := BotBrain.new()
+		session.add_child(bot)
+		bot.setup(player, role)
+		bots.append(bot)
+	session.add_child(LootModel.create(session))
+	var audio := WorldAudio.new()
+	session.add_child(audio)
+	audio.setup(session, role)
+	if role != Types.Role.NONE:
+		_setup_human()
+	EventBus.phase_changed.connect(_on_phase)
+	session.match_state.start()
+
+
+func _setup_human() -> void:
+	human = HumanControl.new()
+	session.add_child(human)
+	human.setup(session.players[human_role])
+	if human_role == Types.Role.BLIND:
+		human.camera.add_child(BlindVision.create(session))
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
+	map = MapView.new()
+	notes = NotesPanel.new()
+	vote = VotePanel.new()
+	message = MessagePanel.new()
+	message.visible = false
+	for screen: Control in [hud, map, vote, notes, message]:
+		layer.add_child(screen)
+	hud.setup(session, human)
+	map.setup(session)
+	notes.setup(session, human_role)
+	vote.setup(session, human_role)
+	map.closed.connect(_close_screens)
+	notes.closed.connect(_close_screens)
+	message.resume_requested.connect(_resume)
+	message.retry_requested.connect(func() -> void: retry.emit())
+	message.menu_requested.connect(func() -> void: finished_to_menu.emit())
+	human.map_requested.connect(_toggle_map)
+	human.notes_requested.connect(func() -> void:
+		notes.open()
+		_refresh_mouse())
+	human.pause_requested.connect(_on_escape)
+	_refresh_mouse()
+
+
+func _toggle_map() -> void:
+	if human_role != Types.Role.MUTE or notes.visible or vote.visible:
+		return
+	map.visible = not map.visible
+	_refresh_mouse()
+
+
+func _on_escape() -> void:
+	if map.visible or notes.visible:
+		_close_screens()
+	elif session.is_running() and not get_tree().paused:
+		get_tree().paused = true
+		message.show_pause(human_role)
+		_refresh_mouse()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	# На паузе и в поле записки обезьяна клавиш не получает, поэтому Esc ловим здесь.
+	if get_tree().paused and event.is_pressed() and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_resume()
+
+
+func _resume() -> void:
+	get_tree().paused = false
+	message.visible = false
+	_refresh_mouse()
+
+
+func _close_screens() -> void:
+	map.visible = false
+	notes.visible = false
+	_refresh_mouse()
+
+
+func _refresh_mouse() -> void:
+	var open: bool = map.visible or notes.visible or vote.visible or message.visible
+	human.ui_open = open
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+
+
+func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
+	if human == null:
+		return
+	vote.visible = false
+	if to == Types.Phase.VOTING:
+		map.visible = false
+		notes.visible = false
+		vote.open()
+	elif to == Types.Phase.RESULT:
+		map.visible = false
+		notes.visible = false
+		message.show_result(session)
+	_refresh_mouse()
+
+
+func _process(_delta: float) -> void:
+	if session.hunter != null and session.hunter != _shown_hunter:
+		_shown_hunter = session.hunter
+		_shown_hunter.add_child(HunterModel.create(_shown_hunter))
+
+
+func _exit_tree() -> void:
+	EventBus.reset()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	AudioServer.set_bus_mute(0, false)
+
+
+func _environment() -> void:
+	var world := WorldEnvironment.new()
+	var settings := Environment.new()
+	settings.background_mode = Environment.BG_COLOR
+	settings.background_color = Color(0.01, 0.012, 0.015)
+	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	settings.ambient_light_color = Color(0.45, 0.55, 0.65)
+	settings.ambient_light_energy = 0.22
+	settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	settings.ssao_enabled = true
+	if human_role != Types.Role.BLIND:
+		settings.glow_enabled = true
+		settings.fog_enabled = true
+		settings.fog_light_color = Color(0.05, 0.07, 0.08)
+		settings.fog_density = 0.035
+	world.environment = settings
+	add_child(world)

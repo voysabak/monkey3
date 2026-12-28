@@ -6,6 +6,11 @@ extends Resource
 @export var attack_damage: int
 @export var attack_cooldown: float
 @export var attack_range: float
+@export var attack_arc: float = 50.0
+@export var move_speed: float = 4.5
+@export var back_speed_factor: float = 0.7
+@export var dodge_speed: float = 10.0
+@export var dodge_duration: float = 0.25
 @export var dodge_window: float
 @export var dodge_cooldown: float
 ## Метка роли; у слепой нули.

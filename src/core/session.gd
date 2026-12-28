@@ -1,0 +1,129 @@
+class_name Session
+extends Node3D
+## Мир одного матча. Все действия игроков идут через request_*:
+## когда появится сеть, именно эти функции станут просьбами к хосту.
+
+const PICKUP_DISTANCE: float = 2.2
+const GESTURE_SECONDS: float = 1.8
+
+var clock: float = 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var level: LevelInfo = LevelInfo.new()
+var stats: RoleStats = RoleStats.new()
+var votes: VoteService = VoteService.new()
+var notes: NoteService = NoteService.new()
+var markers: MarkerService
+var match_state: MatchState
+var players: Dictionary[Types.Role, Player] = {}
+var hunter: Hunter
+var loot_id: int = 0
+var loot_position: Vector3
+var _next_echo: float = 1.0
+
+
+func setup() -> void:
+	markers = MarkerService.new(self)
+	match_state = MatchState.new(self)
+	add_child(LevelBuilder.build(level))
+	var spawn: Vector3 = level.room_center(LevelInfo.AIRLOCK)
+	for index: int in Types.PLAYABLE_ROLES.size():
+		var player := Player.new()
+		player.setup(self, Types.PLAYABLE_ROLES[index])
+		player.position = spawn + Vector3((index - 1) * 1.6, 0.0, 1.5)
+		players[player.role] = player
+		add_child(player)
+
+
+func is_running() -> bool:
+	return match_state.is_running()
+
+
+func has_loot() -> bool:
+	return match_state.phase == Types.Phase.LOOT
+
+
+func nearest_teammate_distance(role: Types.Role) -> float:
+	var best: float = INF
+	for other: Types.Role in players:
+		if other != role:
+			best = minf(best, players[role].global_position.distance_to(players[other].global_position))
+	return best
+
+
+## Первый — в изоляторе, следующие — на складе. Если там стоят игроки, то в реакторе.
+func spawn_hunter(number: int) -> void:
+	var room: StringName = LevelInfo.ISOLATOR if number == 1 else LevelInfo.STORAGE
+	for player: Player in players.values():
+		if number > 1 and level.room_at(player.global_position) == LevelInfo.STORAGE:
+			room = LevelInfo.REACTOR
+	if hunter != null:
+		hunter.queue_free()
+	hunter = Hunter.new()
+	hunter.setup(self, number, level.room_center(room))
+	hunter.name = "Hunter%d" % number
+	add_child(hunter)
+
+
+func spawn_loot(id: int, point: Vector3) -> void:
+	loot_id = id
+	loot_position = level.nearest_walkable(point)
+	EventBus.loot_spawned.emit(id, loot_position)
+
+
+func request_attack(role: Types.Role) -> bool:
+	return _can_act() and players[role].attack()
+
+
+func request_dodge(role: Types.Role, direction: Vector3) -> bool:
+	return _can_act() and players[role].dodge(direction)
+
+
+func request_route_marker(role: Types.Role, point: Vector3) -> bool:
+	return _can_act() and markers.place_route(role, point)
+
+
+func request_combat_marker(role: Types.Role) -> bool:
+	return _can_act() and markers.place_combat(role)
+
+
+func request_gesture(role: Types.Role, gesture: Types.Gesture) -> bool:
+	if not _can_act() or role != Types.Role.MUTE:
+		return false
+	players[role].gesture = gesture
+	players[role].gesture_until = clock + GESTURE_SECONDS
+	EventBus.gesture_shown.emit(gesture)
+	return true
+
+
+func request_note(role: Types.Role, recipient: Types.Role, text: String) -> bool:
+	return is_running() and notes.create(role, recipient, text)
+
+
+func request_reply(role: Types.Role, id: int, text: String) -> bool:
+	return is_running() and notes.reply(role, id, text)
+
+
+func request_pickup(role: Types.Role) -> bool:
+	if not has_loot() or players[role].global_position.distance_to(loot_position) > PICKUP_DISTANCE:
+		return false
+	match_state.loot_taken()
+	return true
+
+
+func request_vote(role: Types.Role, choice: Types.Role) -> bool:
+	return match_state.phase == Types.Phase.VOTING and votes.cast(role, choice)
+
+
+func _can_act() -> bool:
+	return is_running() and match_state.phase != Types.Phase.VOTING
+
+
+func _physics_process(delta: float) -> void:
+	if not is_running():
+		return
+	clock += delta
+	markers.update()
+	match_state.update(delta)
+	if clock >= _next_echo:
+		_next_echo = clock + stats.get_value(Types.Role.BLIND, &"echo_interval")
+		EventBus.echo_pulsed.emit(players[Types.Role.BLIND].global_position)

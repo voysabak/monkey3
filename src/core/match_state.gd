@@ -1,0 +1,94 @@
+class_name MatchState
+extends RefCounted
+## Фазы матча, здоровье отряда, время, условия победы и поражения.
+
+var rules: MatchBalance = load("res://data/match.tres") as MatchBalance
+var phase: Types.Phase = Types.Phase.LOBBY
+var team_health: int
+var time_left: float
+var kills: int = 0
+var victory: bool = false
+var end_reason: StringName = &""
+var _session: Session
+
+
+func _init(session: Session) -> void:
+	_session = session
+	team_health = rules.team_health
+	time_left = rules.time_limit
+	EventBus.enemy_died.connect(_on_enemy_died)
+	session.votes.decided.connect(_on_vote_decided)
+
+
+func start() -> void:
+	_set_phase(Types.Phase.HUNT)
+	_session.spawn_hunter(kills + 1)
+
+
+func is_running() -> bool:
+	return phase not in [Types.Phase.LOBBY, Types.Phase.RESULT]
+
+
+func damage_team(amount: int) -> void:
+	if not is_running():
+		return
+	team_health = maxi(0, team_health - amount)
+	EventBus.team_health_changed.emit(team_health, rules.team_health)
+	if team_health == 0:
+		_finish(false, &"health")
+
+
+func loot_taken() -> void:
+	if phase == Types.Phase.LOOT:
+		_session.votes.start()
+		_set_phase(Types.Phase.VOTING)
+
+
+func update(delta: float) -> void:
+	if not is_running():
+		return
+	time_left = maxf(0.0, time_left - delta)
+	if time_left <= 0.0:
+		_finish(false, &"time")
+	elif phase == Types.Phase.EVACUATION and players_in_airlock() == _session.players.size():
+		_finish(true, &"evacuated")
+
+
+func players_in_airlock() -> int:
+	var count: int = 0
+	for player: Player in _session.players.values():
+		if _session.level.room_at(player.global_position) == LevelInfo.AIRLOCK:
+			count += 1
+	return count
+
+
+func _on_enemy_died(_id: int, point: Vector3) -> void:
+	if phase != Types.Phase.HUNT:
+		return
+	kills += 1
+	_set_phase(Types.Phase.LOOT)
+	_session.spawn_loot(kills, point)
+
+
+func _on_vote_decided(winner: Types.Role) -> void:
+	if phase != Types.Phase.VOTING or winner == Types.Role.NONE:
+		return
+	_session.stats.apply_upgrade(winner)
+	if kills >= rules.enemy_count:
+		_set_phase(Types.Phase.EVACUATION)
+	else:
+		_set_phase(Types.Phase.HUNT)
+		_session.spawn_hunter(kills + 1)
+
+
+func _finish(won: bool, reason: StringName) -> void:
+	victory = won
+	end_reason = reason
+	_set_phase(Types.Phase.RESULT)
+	EventBus.match_ended.emit(won, reason)
+
+
+func _set_phase(next: Types.Phase) -> void:
+	var previous: Types.Phase = phase
+	phase = next
+	EventBus.phase_changed.emit(previous, next)

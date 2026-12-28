@@ -1,0 +1,84 @@
+extends Node
+## Снимки экрана каждой роли для проверки глазами. Аргументы: --role=1..3 --out=папка
+
+var _game: Game
+var _out: String
+var _role: Types.Role
+
+
+func _ready() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			_out = argument.trim_prefix("--out=")
+		elif argument.begins_with("--role="):
+			_role = int(argument.trim_prefix("--role=")) as Types.Role
+	if _role == Types.Role.NONE:
+		add_child(MainMenu.new())
+		await _wait(0.5)
+		await _shot("menu")
+		get_tree().quit()
+		return
+	_game = Game.new()
+	add_child(_game)
+	_game.start(_role, 1)
+	var session: Session = _game.session
+	var me: Player = session.players[_role]
+	await _wait(1.3)
+	me.look_toward(session.players[Types.Role.MUTE if _role != Types.Role.MUTE else Types.Role.BLIND].global_position)
+	await _shot("start")
+	if _role == Types.Role.MUTE:
+		_game._toggle_map()
+		await _wait(0.2)
+		await _shot("map")
+		_game._close_screens()
+	if _role == Types.Role.DEAF:
+		_game.notes.open()
+		await _wait(0.2)
+		await _shot("notes")
+		_game._close_screens()
+	var hunter: Hunter = session.hunter
+	for player: Player in session.players.values():
+		player.global_position = hunter.global_position + Vector3(player.role * 1.5 - 3.0, 0, 6.0)
+	for index: int in 400:
+		me.look_toward(hunter.global_position)
+		if _role == Types.Role.DEAF:
+			session.request_combat_marker(_role)
+		await get_tree().physics_frame
+		if hunter.state == Hunter.State.WINDUP and hunter.windup_progress > 0.6:
+			break
+	await _shot("windup")
+	session._next_echo = 0.0
+	await _wait(0.45)
+	await _shot("fight")
+	hunter.receive_hit(Types.Role.BLIND, 500)
+	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))
+	await _wait(0.3)
+	me.look_toward(session.loot_position)
+	me.pitch = -0.3
+	await _wait(0.2)
+	await _shot("loot")
+	session.request_pickup(_role)
+	await _wait(0.4)
+	await _shot("vote")
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		session.request_vote(role, Types.Role.BLIND)
+	me.pitch = 0.0
+	for room: StringName in [LevelInfo.REACTOR, LevelInfo.STORAGE, LevelInfo.HUB]:
+		me.global_position = session.level.nearest_walkable(session.level.room_center(room) + Vector3(0, 0, 5.0))
+		me.look_toward(session.level.room_center(room))
+		session._next_echo = 0.0
+		await _wait(0.45)
+		await _shot(String(room))
+	session.match_state.damage_team(9)
+	await _wait(0.3)
+	await _shot("result")
+	get_tree().quit()
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _shot(title: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/%d-%s.jpg" % [_out, _role, title], 0.85)
