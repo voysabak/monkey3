@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 source tools/common.sh
 stamp="godotsteam-4.24 twovoip-4.0"
 [ "$(cat addons/.versions 2>/dev/null || true)" = "$stamp" ] && exit 0
-mkdir -p "$shared_cache"
+mkdir -p "$shared_cache" .cache
 
 fetch() { # файл, sha256, адрес
   local file="$shared_cache/$1"
