@@ -9,6 +9,11 @@ var _legs: Array[Node3D] = []
 var _eyes: Array[MeshInstance3D] = []
 var _head: Node3D = Node3D.new()
 var _jaw: Node3D = Node3D.new()
+var _belly: Array[Node3D] = []
+var _small_arms: Array[Node3D] = []
+var _twitch: Vector3 = Vector3.ZERO
+var _next_twitch: float = 0.0
+var _time: float = 0.0
 var _weak: Node3D = Node3D.new()
 var _glow: OmniLight3D = OmniLight3D.new()
 var _walk: float = 0.0
@@ -40,30 +45,31 @@ func _on_attack(id: int, _target: Types.Role, _avoided: bool) -> void:
 
 func _build() -> void:
 	add_child(_body)
-	var hide: StandardMaterial3D = Surfaces.skin(0.75, 0.25, 0.7, true)
+	var hide: StandardMaterial3D = Surfaces.skin(0.95, 0.12, 0.6, true)
 	Surfaces.model(_body, "hunter_body", hide)
-	_head.position = Vector3(0, 2.1, -0.26)
+	Surfaces.fur(_body, "hunter_body", 0.13, 90.0)
+	_head.position = Vector3(0, 2.08, -0.3)
 	_body.add_child(_head)
 	Surfaces.model(_head, "hunter_head", hide)
+	Surfaces.fur(_head, "hunter_head", 0.1, 90.0)
 	_jaw.position = Vector3(0, -0.1, 0.0)
 	_head.add_child(_jaw)
 	Surfaces.model(_jaw, "hunter_jaw", hide)
-	for index: int in 13:
-		var along: float = (index - 6) / 6.0
-		var size: float = 0.1 + 0.07 * absf(sin(index * 2.3))
-		var depth: float = lerpf(-0.5, -0.31, absf(along))
-		_tooth(_head, Vector3(along * 0.3, -0.07 - size * 0.45, depth), size, PI)
-		_tooth(_jaw, Vector3(along * 0.24, 0.02 + size * 0.35, depth + 0.06), size * 0.85, 0.0)
-	for spot: Vector3 in [Vector3(-0.16, 0.2, 0.17), Vector3(0.17, 0.18, 0.21), Vector3(0.01, 0.29, 0.1),
-			Vector3(0.31, 0.27, 0.085), Vector3(-0.31, 0.12, 0.1)]:
-		var lift: float = sqrt(maxf(0.0, 1.0 - pow(spot.x / 0.4, 2.0) - pow((spot.y - 0.16) / 0.33, 2.0)))
-		var point := Vector3(spot.x, spot.y, -0.05 - 0.36 * lift)
-		var eye: MeshInstance3D = Shapes.ball(_head, Vector3.ONE * spot.z, point, Color(1, 0.75, 0.2))
-		(eye.material_override as StandardMaterial3D).roughness = 0.05
-		Shapes.glow(eye, Color(1.0, 0.42, 0.05), 0.7)
+	for index: int in 21:
+		var along: float = (index - 10) / 10.0
+		var size: float = 0.05 + 0.1 * absf(sin(index * 2.3))
+		var depth: float = lerpf(-0.345, -0.08, along * along)
+		var width: float = 0.19 * signf(along) * sqrt(absf(along))
+		_tooth(_head, Vector3(width, -0.05 - size * 0.42, depth), size, PI + sin(index * 5.1) * 0.25)
+		_tooth(_jaw, Vector3(width * 0.88, -0.09 + size * 0.35, depth + 0.05), size * 0.85, sin(index * 3.7) * 0.25)
+	# Глаза — крошечные огни в глубине пустых глазниц.
+	for spot: Array in [[Vector3(-0.115, 0.215, -0.2), 0.034], [Vector3(0.115, 0.215, -0.2), 0.04], [Vector3(0.03, 0.41, -0.215), 0.022],
+			[Vector3(0.2, 0.43, -0.09), 0.02], [Vector3(-0.2, 0.4, -0.08), 0.018]]:
+		var eye: MeshInstance3D = Shapes.ball(_head, Vector3.ONE * (spot[1] as float), spot[0] as Vector3, Color(1, 0.85, 0.7))
+		Shapes.glow(eye, Color(1.0, 0.3, 0.08), 1.0)
 		_eyes.append(eye)
-		var outward: Vector3 = (Vector3(spot.x * 0.5, 0, -1)).normalized()
-		Shapes.ball(_head, Vector3(0.16, 0.62, 0.2) * spot.z, point + outward * spot.z * 0.44, Color.BLACK)
+	_build_belly()
+	_build_remains(hide)
 	for side: float in [-1.0, 1.0]:
 		var letter: String = "l" if side < 0.0 else "r"
 		var arm := Node3D.new()
@@ -80,6 +86,54 @@ func _build() -> void:
 	_glow.omni_range = 5.0
 	_glow.light_color = Color(1.0, 0.25, 0.08)
 	add_child(_glow)
+
+
+## Вторая пасть: два ряда зубов на животе расходятся во время замаха.
+func _build_belly() -> void:
+	for side: float in [-1.0, 1.0]:
+		var row := Node3D.new()
+		row.position = Vector3(side * 0.075, 1.17, -0.27)
+		_body.add_child(row)
+		_belly.append(row)
+		for index: int in 9:
+			var height: float = (index - 4) * 0.055
+			var tooth: MeshInstance3D = Shapes.cone(row, 0.018, 0.1, Vector3(-side * 0.03 + side * absf(height) * -0.12, height, 0), Color(0.85, 0.78, 0.58))
+			tooth.rotation.z = side * PI * 0.5
+
+
+## От человека остались халат, бейдж и две маленькие лапы, которые всё ещё шевелятся.
+func _build_remains(hide: StandardMaterial3D) -> void:
+	var cloth: StandardMaterial3D = Furniture.paint(Color(0.62, 0.6, 0.54), 0.95)
+	for index: int in 13:
+		var angle: float = index * TAU / 13.0
+		var strip: MeshInstance3D = Shapes.box(_body, Vector3(0.15, 0.4 + (index * 7 % 5) * 0.08, 0.012), Vector3(sin(angle) * 0.31, 0.92 - (index * 7 % 5) * 0.035, 0.12 + cos(angle) * 0.26), Color.WHITE)
+		strip.material_override = cloth
+		strip.rotation = Vector3(-0.12, angle, sin(index * 2.0) * 0.12)
+	for index: int in 5:
+		var scrap: MeshInstance3D = Shapes.box(_body, Vector3(0.2, 0.42 - index * 0.04, 0.012), Vector3(-0.5 + index * 0.05, 1.9 - index * 0.12, -0.19 + index * 0.015), Color.WHITE)
+		scrap.material_override = cloth
+		scrap.rotation = Vector3(0.25, 0.7 - index * 0.12, 0.35)
+	Shapes.box(_body, Vector3(0.2, 0.13, 0.012), Vector3(-0.27, 1.66, -0.315), Color(0.9, 0.92, 0.9)).rotation.z = -0.25
+	var badge := Label3D.new()
+	badge.text = "ВИКТОР\nПАЛЫЧ"
+	badge.font_size = 40
+	badge.outline_size = 0
+	badge.pixel_size = 0.0011
+	badge.modulate = Color(0.5, 0.05, 0.05)
+	badge.position = Vector3(-0.27, 1.66, -0.324)
+	badge.rotation = Vector3(0, PI, 0.25)
+	badge.double_sided = false
+	_body.add_child(badge)
+	for side: float in [-1.0, 1.0]:
+		var small := Node3D.new()
+		small.position = Vector3(side * 0.27, 1.5, -0.2)
+		_body.add_child(small)
+		Surfaces.model(small, "monkey_arm_l" if side < 0.0 else "monkey_arm_r", hide).scale = Vector3.ONE * 0.8
+		_small_arms.append(small)
+	for index: int in 4:
+		var syringe: MeshInstance3D = Shapes.cylinder(_body, 0.025, 0.24, Vector3(0.22 - index * 0.15, 1.75 + (index % 2) * 0.2, 0.62), Color(0.7, 1.0, 0.8))
+		syringe.rotation = Vector3(1.2, 0, index * 0.5 - 0.8)
+		Shapes.glow(syringe, Color(0.3, 1.0, 0.4), 0.7)
 
 
 func _tooth(parent: Node3D, point: Vector3, size: float, turn: float) -> void:
@@ -123,20 +177,90 @@ func _process(delta: float) -> void:
 		for eye: MeshInstance3D in _eyes:
 			(eye.material_override as StandardMaterial3D).emission_energy_multiplier = 0.0
 		return
+	_time += delta
 	var speed: float = _hunter.velocity.length()
 	_walk += speed * delta * 1.7
 	var rage: float = _hunter.windup_progress
+	var attack: StringName = _hunter.attack_id if rage > 0.0 else &""
 	var stride: float = clampf(speed / 4.0, 0.0, 1.0)
+	var breath: float = sin(_time * 2.3)
+	_body.scale = Vector3(1.0 + breath * 0.012, 1.0, 1.0 + breath * 0.03)
 	_body.position = Vector3(randf_range(-1, 1) * rage * 0.05, absf(sin(_walk)) * 0.12 * stride, _flinch * 0.25)
-	_body.rotation = Vector3(-0.22 * stride + rage * 0.3 - _slam * 0.25 + _flinch * 0.25, 0, sin(_walk) * 0.08 * stride)
+	_body.rotation = Vector3(-0.1 - 0.3 * stride - _slam * 0.25 + _flinch * 0.25, 0, sin(_walk) * 0.1 * stride)
+	# Голова дёргается рывками, как в плохо смонтированной плёнке.
+	if _time >= _next_twitch:
+		_next_twitch = _time + (randf_range(0.05, 0.3) if randf() < 0.45 else randf_range(0.8, 2.4))
+		_twitch = Vector3(randf_range(-0.2, 0.25), randf_range(-0.55, 0.55), randf_range(-0.7, 0.7)) * (0.4 if rage > 0.0 else 1.0)
+	_head.rotation = _head.rotation.lerp(_twitch + Vector3(0.15 * stride, 0, 0), minf(1.0, delta * 26.0))
+	_jaw.rotation.x = -0.28 - rage * 0.55 - absf(sin(_time * 1.7)) * 0.1
 	for index: int in 2:
 		var side: float = -1.0 if index == 0 else 1.0
-		_legs[index].rotation.x = sin(_walk) * 0.8 * side * stride
-		var raised: float = 2.9 * smoothstep(0.0, 0.45, rage)
-		_arms[index].rotation.x = maxf(raised, _slam * 0.9) + sin(_walk) * 0.4 * -side * stride * (1.0 - rage)
-		_arms[index].rotation.z = side * (0.12 + rage * 0.35)
-	_jaw.rotation.x = -0.12 - rage * 0.65 - absf(sin(_walk * 0.5)) * 0.08
-	_head.rotation = Vector3(0.1 * stride + rage * 0.2, sin(_walk * 0.5) * 0.12 * (1.0 - rage), randf_range(-1, 1) * rage * 0.05)
-	_glow.light_energy = (1.0 if _hunter.enraged else 0.3) + rage * 1.8
+		_legs[index].rotation = Vector3(sin(_walk) * 0.8 * side * stride, 0, 0)
+		# Бежит, вытянув лапы вперёд.
+		_arms[index].rotation = Vector3(0.12 + 0.75 * stride + sin(_walk) * 0.35 * -side * stride, 0, side * 0.1)
+		_small_arms[index].rotation = Vector3(0.9 + sin(_time * 5.0 + index * 2.0) * 0.35, 0, side * (0.3 + sin(_time * 7.3 + index) * 0.2))
+		_belly[index].position.x = side * (0.06 + rage * 0.1 + absf(breath) * 0.012)
+	_pose_attack(attack, rage)
+	if _hunter.state == Hunter.State.STAGGER:
+		_pose_stun(_hunter.stun_kind)
+	_glow.light_energy = (0.8 if _hunter.enraged else 0.15) + rage * 1.5
 	for eye: MeshInstance3D in _eyes:
-		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = (2.5 if _hunter.enraged else 0.8) + rage * 2.0
+		(eye.material_override as StandardMaterial3D).emission_energy_multiplier = (5.0 if _hunter.enraged else 2.5) + rage * 5.0
+
+
+func _pose_attack(attack: StringName, rage: float) -> void:
+	if _slam > 0.0 and _hunter.attack_id == &"slam":
+		_arms[0].rotation.x = maxf(_arms[0].rotation.x, _slam * 0.9)
+		_arms[1].rotation.x = maxf(_arms[1].rotation.x, _slam * 0.9)
+	match attack:
+		&"slam":
+			for index: int in 2:
+				_arms[index].rotation = Vector3(2.9 * smoothstep(0.0, 0.45, rage), 0, (index * 2 - 1) * (0.12 + rage * 0.35))
+			_body.rotation.x += rage * 0.3
+		&"sneeze":
+			# Набирает воздух: грудь раздувается, голова уходит назад.
+			_body.scale *= Vector3(1.0 + rage * 0.3, 1.0 + rage * 0.05, 1.0 + rage * 0.35)
+			_body.rotation.x += rage * 0.4
+			_head.rotation.x = rage * 0.9 + sin(_time * 34.0) * 0.08 * rage
+		&"leap":
+			var air: float = _hunter.leap_progress
+			if air > 0.0:
+				_body.position.y = sin(air * PI) * 1.5
+				_body.rotation.x = -0.7
+				for index: int in 2:
+					_arms[index].rotation = Vector3(2.3, 0, (index * 2 - 1) * 0.6)
+					_legs[index].rotation.x = -0.9
+			else:
+				_body.position.y = -0.45 * smoothstep(0.0, 0.5, rage)
+				_body.rotation.x = -0.75 * smoothstep(0.0, 0.5, rage)
+				for index: int in 2:
+					_arms[index].rotation = Vector3(1.0, 0, (index * 2 - 1) * 0.5)
+					_legs[index].rotation = Vector3(0.7, 0, (index * 2 - 1) * 0.5)
+		&"tongue":
+			_jaw.rotation.x = -0.3 - rage * 0.9
+			_head.rotation = Vector3(0.1, 0, sin(_time * 40.0) * 0.07 * rage)
+		&"darkness":
+			_head.rotation.x = 0.8
+			_jaw.rotation.x = -1.2
+			for index: int in 2:
+				_arms[index].rotation = Vector3(0.6, 0, (index * 2 - 1) * 1.5 * smoothstep(0.0, 0.4, rage))
+
+
+func _pose_stun(kind: StringName) -> void:
+	match kind:
+		&"dance":
+			var beat: float = _time * TAU
+			_body.position = Vector3(sin(beat) * 0.25, absf(sin(beat * 2.0)) * 0.15, 0)
+			_body.rotation = Vector3(0, sin(beat) * 0.6, sin(beat) * 0.2)
+			_arms[0].rotation = Vector3(2.6 if sin(beat) > 0.0 else 0.4, 0, -0.4)
+			_arms[1].rotation = Vector3(0.4 if sin(beat) > 0.0 else 2.6, 0, 0.4)
+			_head.rotation = Vector3(sin(beat * 2.0) * 0.3, 0, 0)
+		&"slip":
+			_body.rotation.x = PI * 0.47
+			_body.position = Vector3(0, 0.25, -0.6)
+			for index: int in 2:
+				_legs[index].rotation.x = 1.3 + sin(_time * 19.0 + index * PI) * 0.5
+				_arms[index].rotation = Vector3(2.0 + sin(_time * 17.0 + index * PI) * 0.6, 0, (index * 2 - 1) * 0.9)
+		&"ears", &"scream":
+			_head.rotation = Vector3(0.3, sin(_time * 9.0) * 0.7, cos(_time * 9.0) * 0.4)
+			_body.rotation.z = sin(_time * 6.0) * 0.15

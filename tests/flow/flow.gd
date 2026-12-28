@@ -59,9 +59,23 @@ func _play(role: Types.Role) -> void:
 	else:
 		await _tap(KEY_Q)
 		_check(game.session.echo_cooldown_left() > 0.0, "Q включает эхо")
+	await _read(game, role, title)
 	await _notes(game, role)
 	await _pause(game, title)
 	await _win(game, role, title)
+
+
+func _read(game: Game, role: Types.Role, title: String) -> void:
+	var me: Player = game.session.players[role]
+	var before: Vector3 = me.global_position
+	me.global_position = Lore.point_of(Lore.DOCS[0])
+	var panel: LorePanel = _find(game, func(node: Node) -> bool: return node is LorePanel) as LorePanel
+	await _tap(KEY_E)
+	_check(panel.visible, title + ": E открывает документ")
+	_check(panel._text.text == Lore.DOCS[0]["smell" if role == Types.Role.BLIND else "text"], title + ": слепая нюхает, остальные читают")
+	await _tap(KEY_E)
+	_check(not panel.visible, title + ": второй E закрывает документ")
+	me.global_position = before
 
 
 func _notes(game: Game, role: Types.Role) -> void:

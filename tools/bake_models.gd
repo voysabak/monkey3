@@ -1,13 +1,15 @@
 extends Node
 ## Лепит все модели и сохраняет в assets/models. Запуск: tools/bake.sh [имя модели]
 
-const FUR: Color = Color(0.36, 0.21, 0.12, 1.0)
-const DARK: Color = Color(0.24, 0.13, 0.075, 1.0)
-const SKIN: Color = Color(0.86, 0.62, 0.45, 0.0)
+const FUR: Color = Color(0.47, 0.28, 0.155, 1.0)
+const DARK: Color = Color(0.36, 0.2, 0.11, 1.0)
+const SKIN: Color = Color(0.95, 0.74, 0.56, 0.0)
 const PINK: Color = Color(0.83, 0.5, 0.4, 0.0)
-const HIDE: Color = Color(0.33, 0.23, 0.29, 0.0)
-const PALE: Color = Color(0.6, 0.47, 0.46, 0.0)
-const RAW: Color = Color(0.48, 0.12, 0.13, 0.0)
+const HIDE: Color = Color(0.5, 0.45, 0.43, 0.0)
+const HAIR: Color = Color(0.13, 0.1, 0.09, 1.0)
+const PUS: Color = Color(0.72, 0.66, 0.24, 0.0)
+const PALE: Color = Color(0.72, 0.64, 0.58, 0.0)
+const RAW: Color = Color(0.42, 0.07, 0.08, 0.0)
 const BONE: Color = Color(0.8, 0.74, 0.58, 0.0)
 
 
@@ -22,7 +24,7 @@ func _ready() -> void:
 	}
 	var steps: Dictionary[String, float] = {
 		"monkey_body": 0.024, "monkey_head": 0.018, "view_arm_l": 0.009, "view_arm_r": 0.009,
-		"hunter_body": 0.04, "hunter_head": 0.03, "hunter_jaw": 0.025, "hunter_leg": 0.03, "hunter_arm_l": 0.028, "hunter_arm_r": 0.028,
+		"hunter_body": 0.03, "hunter_head": 0.018, "hunter_jaw": 0.018, "hunter_leg": 0.03, "hunter_arm_l": 0.028, "hunter_arm_r": 0.028,
 	}
 	for title: String in recipes:
 		if not OS.get_cmdline_user_args().is_empty() and title not in OS.get_cmdline_user_args():
@@ -36,36 +38,37 @@ func _ready() -> void:
 
 
 func _monkey_body(s: Sculptor) -> void:
-	s.ball(Vector3(0, 0.76, 0.02), Vector3(0.27, 0.3, 0.23), FUR)
-	s.ball(Vector3(0, 1.0, 0.02), Vector3(0.23, 0.2, 0.19), FUR, 0.12)
-	s.ball(Vector3(0, 0.55, 0.03), Vector3(0.22, 0.14, 0.2), DARK, 0.1)
-	s.ball(Vector3(0, 0.75, -0.1), Vector3(0.18, 0.22, 0.15), SKIN, 0.04)
-	s.ball(Vector3(0, 0.96, -0.09), Vector3(0.14, 0.12, 0.11), SKIN, 0.05)
-	s.ball(Vector3(0, 0.72, -0.255), Vector3(0.018, 0.018, 0.012), PINK, 0.02)
+	s.ball(Vector3(0, 0.7, 0.02), Vector3(0.28, 0.27, 0.25), FUR)
+	s.ball(Vector3(0, 0.94, 0.02), Vector3(0.21, 0.19, 0.18), FUR, 0.14)
+	s.ball(Vector3(0, 0.52, 0.03), Vector3(0.23, 0.13, 0.21), FUR, 0.1)
+	s.ball(Vector3(0, 0.72, -0.12), Vector3(0.19, 0.2, 0.16), SKIN, 0.04)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * 0.22, 1.07, 0.02), Vector3(0.11, 0.1, 0.1), FUR, 0.08)
+		s.ball(Vector3(side * 0.2, 1.03, 0.02), Vector3(0.1, 0.09, 0.09), FUR, 0.08)
 	var last := Vector3(0, 0.52, 0.2)
-	for index: int in range(1, 9):
-		var next := Vector3(sin(index * 0.55) * 0.12, 0.5 + index * index * 0.012, 0.2 + index * 0.055 - index * index * 0.0016)
-		s.limb(last, next, 0.045 - index * 0.002, 0.043 - index * 0.002, DARK if index < 7 else SKIN, 0.02)
+	for index: int in range(1, 15):
+		# Хвост закручен в завиток.
+		var curl: float = maxf(0.0, index - 6.0) * 0.62
+		var next: Vector3 = last + Vector3(sin(index * 0.5) * 0.02, sin(0.5 + index * 0.13 + curl) * 0.075, cos(0.5 + index * 0.13 + curl) * 0.075)
+		s.limb(last, next, 0.044 - index * 0.0012, 0.043 - index * 0.0012, FUR if index < 12 else SKIN, 0.02)
 		last = next
 
 
-## Начало координат — основание черепа.
+## Начало координат — основание черепа. Большие глаза, щёки и маленький нос.
 func _monkey_head(s: Sculptor) -> void:
-	s.ball(Vector3(0, 0.17, 0.02), Vector3(0.27, 0.25, 0.25), FUR)
-	s.ball(Vector3(0, 0.36, 0.0), Vector3(0.1, 0.1, 0.12), DARK, 0.1)
+	s.ball(Vector3(0, 0.19, 0.02), Vector3(0.29, 0.26, 0.26), FUR)
+	for tuft: int in 4:
+		s.limb(Vector3(tuft * 0.03 - 0.045, 0.42, -0.02), Vector3(tuft * 0.055 - 0.07, 0.53 - absf(tuft - 1.4) * 0.02, -0.07), 0.035, 0.012, FUR, 0.04)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * 0.1, 0.2, -0.17), Vector3(0.115, 0.12, 0.085), SKIN, 0.05)
-		s.ball(Vector3(side * 0.09, 0.3, -0.2), Vector3(0.1, 0.028, 0.045), DARK, 0.03)
-		s.ball(Vector3(side * 0.3, 0.19, 0.03), Vector3(0.1, 0.13, 0.04), PINK, 0.03)
-		s.ball(Vector3(side * 0.3, 0.19, 0.045), Vector3(0.115, 0.145, 0.032), DARK * Color(1, 1, 1, 0.35), 0.02)
-		s.ball(Vector3(side * 0.035, 0.115, -0.335), Vector3(0.018, 0.013, 0.018), PINK.darkened(0.55), 0.01)
-	s.ball(Vector3(0, 0.06, -0.2), Vector3(0.17, 0.115, 0.14), SKIN, 0.06)
-	s.ball(Vector3(0, 0.125, -0.29), Vector3(0.06, 0.035, 0.05), PINK, 0.04)
-	s.limb(Vector3(-0.1, 0.02, -0.29), Vector3(0, 0.0, -0.335), 0.011, 0.012, PINK.darkened(0.5), 0.012)
-	s.limb(Vector3(0.1, 0.02, -0.29), Vector3(0, 0.0, -0.335), 0.011, 0.012, PINK.darkened(0.5), 0.012)
-	s.ball(Vector3(0, -0.045, -0.27), Vector3(0.09, 0.04, 0.06), SKIN, 0.03)
+		s.ball(Vector3(side * 0.105, 0.2, -0.165), Vector3(0.135, 0.135, 0.09), SKIN, 0.05)
+		s.ball(Vector3(side * 0.34, 0.21, 0.03), Vector3(0.12, 0.13, 0.05), FUR * Color(1, 1, 1, 0.4), 0.03)
+		s.ball(Vector3(side * 0.345, 0.21, -0.005), Vector3(0.085, 0.095, 0.035), PINK, 0.015)
+		s.ball(Vector3(side * 0.17, 0.095, -0.205), Vector3(0.055, 0.042, 0.04), Color(0.95, 0.5, 0.45, 0), 0.04)
+	s.ball(Vector3(0, 0.075, -0.2), Vector3(0.145, 0.095, 0.115), SKIN, 0.06)
+	s.ball(Vector3(0, 0.125, -0.305), Vector3(0.034, 0.024, 0.024), Color(0.62, 0.28, 0.22, 0), 0.012)
+	# Улыбка.
+	for side: float in [-1.0, 1.0]:
+		s.limb(Vector3(0, 0.042, -0.312), Vector3(side * 0.05, 0.05, -0.302), 0.009, 0.009, PINK.darkened(0.45), 0.01)
+		s.limb(Vector3(side * 0.05, 0.05, -0.302), Vector3(side * 0.08, 0.078, -0.282), 0.009, 0.007, PINK.darkened(0.45), 0.01)
 
 
 func _hand(s: Sculptor, wrist: Vector3, side: float, down: Vector3, front: Vector3, size: float, curl: float) -> void:
@@ -108,46 +111,69 @@ func _view_arm(s: Sculptor, side: float) -> void:
 
 
 func _hunter_body(s: Sculptor) -> void:
-	s.ball(Vector3(0, 1.05, 0.12), Vector3(0.36, 0.3, 0.28), HIDE)
-	s.ball(Vector3(0, 1.62, 0.12), Vector3(0.6, 0.5, 0.42), HIDE, 0.25)
-	s.ball(Vector3(0, 2.0, 0.22), Vector3(0.42, 0.28, 0.34), HIDE.darkened(0.2), 0.2)
-	s.ball(Vector3(0, 1.2, -0.12), Vector3(0.25, 0.3, 0.17), PALE, 0.1)
+	s.ball(Vector3(0, 1.02, 0.12), Vector3(0.3, 0.27, 0.24), HIDE)
+	s.ball(Vector3(0, 1.6, 0.12), Vector3(0.52, 0.45, 0.37), HIDE, 0.22)
+	s.ball(Vector3(0, 1.98, 0.26), Vector3(0.44, 0.27, 0.34), HAIR, 0.2)
+	s.ball(Vector3(0, 1.62, 0.36), Vector3(0.3, 0.42, 0.18), HAIR, 0.15)
+	s.ball(Vector3(0, 1.2, -0.08), Vector3(0.24, 0.32, 0.17), PALE, 0.1)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * 0.24, 1.72, -0.2), Vector3(0.24, 0.2, 0.13), PALE.lerp(HIDE, 0.5), 0.08)
-		s.ball(Vector3(side * 0.58, 1.95, 0.06), Vector3(0.24, 0.22, 0.24), HIDE, 0.15)
-		for rib: int in 4:
-			var height: float = 1.55 - rib * 0.105
-			s.limb(Vector3(side * 0.06, height - 0.03, -0.27 + rib * 0.012), Vector3(side * 0.42, height + 0.05, -0.1), 0.035, 0.03, PALE, 0.03)
-	for index: int in 7:
-		var up: float = 1.05 + index * 0.17
-		var back: float = 0.42 + sin(index * 0.55) * 0.14
-		s.limb(Vector3(0, up, back - 0.1), Vector3(0, up + 0.1, back + 0.16), 0.085, 0.02, BONE.lerp(HIDE, 0.35), 0.05)
-	s.ball(Vector3(0.2, 1.38, -0.2), Vector3(0.11, 0.05, 0.08), RAW, 0.03)
-	s.ball(Vector3(-0.3, 1.86, -0.14), Vector3(0.05, 0.13, 0.08), RAW, 0.03)
+		s.ball(Vector3(side * 0.58, 1.95, 0.06), Vector3(0.23, 0.21, 0.23), HAIR if side > 0.0 else HIDE, 0.13)
+		s.limb(Vector3(side * 0.05, 1.86, -0.22), Vector3(side * 0.5, 2.0, -0.08), 0.04, 0.035, PALE, 0.03)
+		for rib: int in 6:
+			var height: float = 1.76 - rib * 0.1
+			var reach: float = 0.44 - rib * 0.025
+			s.limb(Vector3(side * 0.05, height - 0.05, -0.255 + rib * 0.012), Vector3(side * reach * 0.7, height, -0.235 + rib * 0.012), 0.028, 0.03, PALE, 0.022)
+			s.limb(Vector3(side * reach * 0.7, height, -0.235 + rib * 0.012), Vector3(side * reach, height + 0.05, -0.06), 0.03, 0.022, PALE, 0.022)
+	for index: int in 9:
+		var up: float = 0.98 + index * 0.135
+		var back: float = 0.38 + sin(index * 0.42) * 0.19
+		s.limb(Vector3(0, up, back - 0.08), Vector3(0, up + 0.09, back + 0.17), 0.07, 0.014, BONE, 0.035)
+	# Гнойники.
+	for index: int in 16:
+		var angle: float = index * 2.4
+		var spot := Vector3(cos(angle) * 0.47, 1.35 + fposmod(index * 0.137, 0.6), 0.1 + sin(angle) * 0.3)
+		s.ball(spot, Vector3.ONE * (0.035 + fposmod(index * 0.017, 0.04)), PUS, 0.025)
+	# Рваный бок и вторая пасть на животе.
+	s.carve(Vector3(0.34, 1.52, -0.24), Vector3(0.12, 0.17, 0.11), RAW, 0.03)
+	s.carve(Vector3(0, 1.17, -0.27), Vector3(0.085, 0.27, 0.13), RAW.darkened(0.5), 0.03)
 
 
-## Начало координат — основание шеи, морда смотрит в -Z.
+## Начало координат — основание шеи, морда смотрит в -Z. Вытянутый череп с пустыми глазницами.
 func _hunter_head(s: Sculptor) -> void:
-	s.ball(Vector3(0, 0.16, -0.05), Vector3(0.4, 0.33, 0.36), HIDE)
-	s.ball(Vector3(0, 0.02, 0.18), Vector3(0.3, 0.24, 0.24), HIDE, 0.15)
-	s.ball(Vector3(0, 0.03, -0.32), Vector3(0.35, 0.13, 0.2), PALE.lerp(HIDE, 0.4), 0.1)
-	s.limb(Vector3(-0.33, -0.05, -0.3), Vector3(0, -0.06, -0.5), 0.04, 0.045, RAW, 0.04)
-	s.limb(Vector3(0.33, -0.05, -0.3), Vector3(0, -0.06, -0.5), 0.04, 0.045, RAW, 0.04)
-	s.ball(Vector3(0, 0.36, -0.28), Vector3(0.3, 0.05, 0.11), HIDE.darkened(0.25), 0.08)
+	# Голый череп, обтянутый кожей: высокий лоб, впалые виски и щёки, короткая морда.
+	s.ball(Vector3(0, 0.3, 0.04), Vector3(0.25, 0.29, 0.29), PALE)
+	s.ball(Vector3(0.09, 0.47, 0.08), Vector3(0.17, 0.15, 0.2), PALE, 0.08)
+	s.ball(Vector3(0, 0.05, 0.16), Vector3(0.2, 0.24, 0.22), HIDE, 0.12)
+	s.ball(Vector3(-0.05, 0.42, 0.22), Vector3(0.2, 0.16, 0.18), HAIR, 0.08)
+	s.ball(Vector3(0, 0.06, -0.2), Vector3(0.15, 0.13, 0.15), PALE, 0.07)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * 0.05, 0.13, -0.51), Vector3(0.03, 0.045, 0.03), RAW.darkened(0.6), 0.03)
-		# Тяжёлые злые брови наполовину закрывают глаза.
-		s.limb(Vector3(side * 0.36, 0.37, -0.24), Vector3(side * 0.05, 0.235, -0.45), 0.06, 0.05, HIDE.darkened(0.3), 0.05)
-		s.limb(Vector3(side * 0.3, 0.3, 0.02), Vector3(side * 0.52, 0.52, 0.2), 0.07, 0.015, HIDE.darkened(0.2), 0.07)
+		s.limb(Vector3(side * 0.25, 0.14, -0.02), Vector3(side * 0.13, 0.1, -0.27), 0.04, 0.036, PALE, 0.035)
+		s.limb(Vector3(side * 0.23, 0.36, -0.14), Vector3(side * 0.02, 0.27, -0.27), 0.034, 0.04, PALE, 0.03)
+		s.limb(Vector3(side * 0.22, -0.02, -0.02), Vector3(side * 0.14, -0.035, -0.25), 0.03, 0.03, RAW, 0.025)
+		s.limb(Vector3(side * 0.14, -0.035, -0.25), Vector3(0, -0.035, -0.34), 0.03, 0.03, RAW, 0.025)
+		s.ball(Vector3(side * 0.27, 0.22, 0.09), Vector3(0.07, 0.12, 0.03), HIDE.darkened(0.2), 0.03)
+		# Вздутые жилы на лбу.
+		s.limb(Vector3(side * 0.05, 0.36, -0.235), Vector3(side * 0.13, 0.54, -0.1), 0.012, 0.016, RAW, 0.02)
+	var hole := Color(0.03, 0.01, 0.012, 0)
+	for side: float in [-1.0, 1.0]:
+		s.carve(Vector3(side * 0.115, 0.215, -0.27), Vector3(0.088, 0.085, 0.13), hole, 0.025)
+		s.carve(Vector3(side * 0.028, 0.115, -0.35), Vector3(0.022, 0.05, 0.07), hole, 0.012)
+		s.carve(Vector3(side * 0.22, 0.05, -0.17), Vector3(0.05, 0.055, 0.09), RAW.darkened(0.4), 0.03)
+	s.carve(Vector3(0.03, 0.41, -0.26), Vector3(0.05, 0.036, 0.08), hole, 0.018)
+	s.carve(Vector3(0.2, 0.43, -0.14), Vector3(0.042, 0.042, 0.08), hole, 0.018)
+	s.carve(Vector3(-0.2, 0.4, -0.13), Vector3(0.04, 0.04, 0.08), hole, 0.018)
 
 
 func _hunter_jaw(s: Sculptor) -> void:
 	for side: float in [-1.0, 1.0]:
-		s.limb(Vector3(side * 0.33, 0.02, 0.1), Vector3(side * 0.27, -0.06, -0.3), 0.075, 0.07, HIDE, 0.06)
-		s.limb(Vector3(side * 0.27, -0.06, -0.3), Vector3(0, -0.07, -0.46), 0.07, 0.075, PALE.lerp(HIDE, 0.4), 0.06)
-		s.limb(Vector3(side * 0.26, 0.0, -0.28), Vector3(0, 0.0, -0.44), 0.035, 0.035, RAW, 0.03)
-	s.ball(Vector3(0, -0.06, -0.14), Vector3(0.24, 0.05, 0.26), RAW.darkened(0.4), 0.05)
-	s.limb(Vector3(0, -0.01, 0.0), Vector3(0.03, 0.02, -0.34), 0.075, 0.05, Color(0.6, 0.2, 0.24, 0), 0.04)
+		s.limb(Vector3(side * 0.21, 0.06, 0.08), Vector3(side * 0.16, -0.12, -0.17), 0.045, 0.042, PALE, 0.04)
+		s.limb(Vector3(side * 0.16, -0.12, -0.17), Vector3(0, -0.14, -0.31), 0.042, 0.05, PALE, 0.04)
+		s.limb(Vector3(side * 0.15, -0.075, -0.17), Vector3(0, -0.085, -0.28), 0.026, 0.026, RAW, 0.02)
+		# Щёки порваны и держатся на жилах.
+		for strand: int in 3:
+			s.limb(Vector3(side * 0.21, 0.13, 0.0 - strand * 0.05), Vector3(side * 0.18, -0.08, -0.04 - strand * 0.05), 0.012, 0.014, RAW, 0.02)
+	s.ball(Vector3(0, -0.13, -0.08), Vector3(0.14, 0.035, 0.18), RAW.darkened(0.6), 0.03)
+	s.limb(Vector3(0, -0.09, 0.02), Vector3(0.03, -0.07, -0.22), 0.045, 0.025, Color(0.4, 0.08, 0.12, 0), 0.02)
 
 
 func _hunter_arm(s: Sculptor, side: float) -> void:

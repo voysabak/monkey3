@@ -41,7 +41,21 @@ const PROPS: Array[Vector2i] = [
 	Vector2i(25, 13), Vector2i(26, 13), Vector2i(25, 14), Vector2i(26, 14),
 	Vector2i(12, 2), Vector2i(17, 2), Vector2i(12, 5), Vector2i(17, 5),
 	Vector2i(12, 24), Vector2i(17, 24),
+	Vector2i(1, 17), Vector2i(6, 17), Vector2i(6, 11), Vector2i(1, 11),
+	Vector2i(11, 11), Vector2i(18, 11), Vector2i(11, 16), Vector2i(18, 16),
+	Vector2i(23, 10), Vector2i(28, 10), Vector2i(23, 17), Vector2i(28, 17),
+	Vector2i(11, 1), Vector2i(18, 1), Vector2i(11, 6), Vector2i(18, 6),
+	Vector2i(12, 20), Vector2i(17, 20),
 ]
+## Чем заняты особые клетки; остальные получают предмет по комнате: ящики, колонны, клетки.
+const FURNITURE: Dictionary[Vector2i, StringName] = {
+	Vector2i(1, 17): &"rack", Vector2i(5, 16): &"forklift", Vector2i(5, 12): &"robot", Vector2i(1, 11): &"rack",
+	Vector2i(12, 15): &"bench", Vector2i(17, 12): &"bench", Vector2i(18, 11): &"fridge", Vector2i(11, 16): &"vending",
+	Vector2i(11, 11): &"rack", Vector2i(18, 16): &"servers",
+	Vector2i(23, 10): &"servers", Vector2i(28, 10): &"generator", Vector2i(23, 17): &"vat", Vector2i(28, 17): &"servers",
+	Vector2i(12, 2): &"tank_head", Vector2i(17, 2): &"tank_monkey", Vector2i(12, 5): &"tank_hand", Vector2i(17, 5): &"table",
+	Vector2i(12, 20): &"suits", Vector2i(17, 20): &"shower",
+}
 
 var _floor: Dictionary[Vector2i, bool] = {}
 var _grid: AStarGrid2D = AStarGrid2D.new()

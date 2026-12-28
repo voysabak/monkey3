@@ -150,7 +150,13 @@ static func _props(root: Node3D) -> void:
 		var base: Vector3 = LevelInfo.to_world(cell)
 		index_in_room += 1
 		_shape(body, Vector3(1.8, WALL_HEIGHT, 1.8), base + Vector3.UP * WALL_HEIGHT * 0.5)
-		if LevelInfo.ROOMS[LevelInfo.STORAGE].has_point(cell):
+		if LevelInfo.FURNITURE.has(cell):
+			for area: Rect2i in LevelInfo.ROOMS.values():
+				if area.has_point(cell):
+					var middle: Vector2 = Vector2(area.position) + Vector2(area.size) * 0.5
+					# Лицом вдоль короткой стороны комнаты, спиной к стене.
+					Furniture.build(root, LevelInfo.FURNITURE[cell], base, Vector3(base.x, 0, middle.y * LevelInfo.CELL))
+		elif LevelInfo.ROOMS[LevelInfo.STORAGE].has_point(cell):
 			if index_in_room % 3 == 0:
 				_barrels(root, base)
 			else:

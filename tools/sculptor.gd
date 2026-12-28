@@ -14,6 +14,8 @@ class Blob:
 	var radii: Vector3
 	var color: Color
 	var blend: float
+	## Форма вырезается, а не добавляется.
+	var hollow: bool = false
 
 
 var _blobs: Array[Blob] = []
@@ -39,6 +41,12 @@ func limb(from: Vector3, to: Vector3, radius_a: float, radius_b: float, color: C
 	_add(blob, color, blend, from.min(to) - reach, from.max(to) + reach)
 
 
+## Вырезает углубление: глазницы, ноздри, рваные раны. Вызывать после добавления форм.
+func carve(center: Vector3, radii: Vector3, color: Color, blend: float = 0.03) -> void:
+	ball(center, radii, color, blend)
+	_blobs[-1].hollow = true
+
+
 func _add(blob: Blob, color: Color, blend: float, low: Vector3, high: Vector3) -> void:
 	blob.color = color
 	blob.blend = blend
@@ -62,6 +70,10 @@ func _distance(p: Vector3) -> float:
 	var total: float = 1.0
 	for blob: Blob in _blobs:
 		var d: float = _single(blob, p)
+		if blob.hollow:
+			var cut: float = maxf(blob.blend - absf(total + d), 0.0) / blob.blend
+			total = maxf(total, -d) + cut * cut * blob.blend * 0.25
+			continue
 		var h: float = maxf(blob.blend - absf(total - d), 0.0) / blob.blend
 		total = minf(total, d) - h * h * blob.blend * 0.25
 	return total
@@ -71,7 +83,7 @@ func _color(p: Vector3) -> Color:
 	var sum := Color(0, 0, 0, 0)
 	var weights: float = 0.0
 	for blob: Blob in _blobs:
-		var weight: float = exp(-maxf(_single(blob, p), -0.02) * 90.0)
+		var weight: float = exp(-maxf(_single(blob, p), -0.02) * 90.0) * (6.0 if blob.hollow else 1.0)
 		sum += blob.color * weight
 		weights += weight
 	return sum / weights

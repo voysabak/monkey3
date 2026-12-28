@@ -6,22 +6,30 @@ extends RefCounted
 const HEIGHT: float = 3.4
 const STEEL: Color = Color(0.55, 0.58, 0.62)
 
+static var _poster_index: int = 0
 static var _stains: Dictionary[String, Texture2D] = {}
 
 
 static func build(root: Node3D, level: LevelInfo) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
+	_poster_index = 0
 	for corridor: Rect2i in LevelInfo.CORRIDORS:
 		_ceiling_pipes(root, corridor)
 		_grime(root, corridor, rng, 2)
+		_wall_items(root, level, corridor, &"", rng)
+		_papers(root, level, corridor, rng, 7)
 		for room: StringName in LevelInfo.ROOMS:
 			_doorway(root, corridor, room)
 	for room: StringName in LevelInfo.ROOMS:
 		_beams(root, LevelInfo.ROOMS[room])
 		_grime(root, LevelInfo.ROOMS[room], rng, 7)
-		_wall_items(root, level, room, rng)
+		_wall_items(root, level, LevelInfo.ROOMS[room], room, rng)
+		_papers(root, level, LevelInfo.ROOMS[room], rng, 26)
+		_debris(root, level, LevelInfo.ROOMS[room], rng)
 	_airlock_door(root)
+	for doc: Dictionary in Lore.DOCS:
+		_clipboard(root, doc)
 
 
 static func piece(root: Node3D, size: Vector3, point: Vector3, material: Material, layer: int = Types.LAYER_ACTORS) -> MeshInstance3D:
@@ -119,13 +127,19 @@ static func _beams(root: Node3D, area: Rect2i) -> void:
 	pipe(root, Vector3(low.x + 0.3, 2.9, low.z), Vector3(low.x + 0.3, 2.9, high.z), 0.08, Surfaces.of("painted", 1.5))
 
 
-static func _wall_items(root: Node3D, level: LevelInfo, room: StringName, rng: RandomNumberGenerator) -> void:
-	var area: Rect2i = LevelInfo.ROOMS[room]
+static func _wall_items(root: Node3D, level: LevelInfo, area: Rect2i, room: StringName, rng: RandomNumberGenerator) -> void:
+	var taken: Dictionary[Vector3, bool] = {}
+	for doc: Dictionary in Lore.DOCS:
+		taken[Lore.point_of(doc)] = true
 	for x: int in range(area.position.x, area.end.x):
 		for y: int in range(area.position.y, area.end.y):
 			for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				var cell := Vector2i(x, y)
-				if level.is_floor(cell + step) or rng.randf() > 0.62:
+				var spot: Vector3 = LevelInfo.to_world(cell) + Vector3(step.x, 0, step.y) * 0.8
+				# Дверь шлюза, документы и мебель занимают стену сами.
+				var door: bool = room == LevelInfo.AIRLOCK and step == Vector2i.DOWN
+				if level.is_floor(cell + step) or LevelInfo.PROPS.has(cell) or taken.has(spot) or door \
+						or rng.randf() > (0.95 if room != &"" else 0.6):
 					continue
 				var holder := Node3D.new()
 				root.add_child(holder)
@@ -136,9 +150,28 @@ static func _wall_items(root: Node3D, level: LevelInfo, room: StringName, rng: R
 
 
 static func _wall_item(holder: Node3D, room: StringName, rng: RandomNumberGenerator) -> void:
-	var color: Color = LevelInfo.ROOM_COLORS[room]
+	var color: Color = LevelInfo.ROOM_COLORS.get(room, Color(1.0, 0.85, 0.6))
 	var steel: Material = Surfaces.of("plate", 1.0, STEEL)
-	match rng.randi_range(0, 4):
+	match rng.randi_range(0, 13) if room != &"" else [5, 6, 7, 9, 10, 1, 11][rng.randi_range(0, 6)]:
+		5, 6, 7, 8:
+			_hang_poster(holder, rng)
+		9:
+			_flask_shelf(holder, rng)
+		10:
+			# Огнетушитель и аптечка.
+			Furniture.tube(holder, 0.1, 0.1, 0.5, Vector3(-0.3, 1.2, -0.12), Furniture.paint(Color(0.8, 0.05, 0.05), 0.25))
+			Furniture.tube(holder, 0.05, 0.03, 0.12, Vector3(-0.3, 1.5, -0.12), Furniture.paint(Color(0.08, 0.08, 0.08)))
+			piece(holder, Vector3(0.5, 0.4, 0.16), Vector3(0.35, 1.65, -0.06), Furniture.paint(Color(0.92, 0.94, 0.92), 0.4))
+			piece(holder, Vector3(0.24, 0.07, 0.01), Vector3(0.35, 1.65, -0.145), Furniture.paint(Color(0.85, 0.08, 0.08)))
+			piece(holder, Vector3(0.07, 0.24, 0.01), Vector3(0.35, 1.65, -0.146), Furniture.paint(Color(0.85, 0.08, 0.08)))
+		11:
+			Furniture.poster(holder, "claws.svg", Vector2(1.5, 1.5), Vector3(0, 1.75, -0.025)).rotation.z = rng.randf_range(-0.6, 0.6)
+		12:
+			Furniture.poster(holder, "10_board.jpg", Vector2(1.6, 0.96), Vector3(0, 1.8, -0.05))
+			piece(holder, Vector3(1.7, 1.05, 0.03), Vector3(0, 1.8, -0.02), steel)
+		13:
+			Furniture.poster(holder, "11_cork.jpg", Vector2(1.6, 0.96), Vector3(0, 1.8, -0.05))
+			piece(holder, Vector3(1.7, 1.05, 0.03), Vector3(0, 1.8, -0.02), Furniture.paint(Color(0.3, 0.17, 0.07)))
 		0:
 			# Пульт с экраном.
 			piece(holder, Vector3(1.3, 0.8, 0.12), Vector3(0, 1.75, -0.05), Surfaces.of("painted", 1.0, Color(0.5, 0.5, 0.55)))
@@ -181,6 +214,98 @@ static func _wall_item(holder: Node3D, room: StringName, rng: RandomNumberGenera
 			for side: float in [-1.0, 1.0]:
 				piece(holder, Vector3(0.46, 1.86, 0.02), Vector3(side * 0.24, 1.02, -0.26), Surfaces.of("rust", 1.6, Color(0.75, 0.8, 0.85)))
 				piece(holder, Vector3(0.03, 0.2, 0.05), Vector3(side * 0.05, 1.1, -0.28), steel)
+
+
+static func _hang_poster(holder: Node3D, rng: RandomNumberGenerator) -> void:
+	var ids: Array[String] = ["01_sneeze", "02_signs", "03_serum", "04_worker", "05_days", "06_feed", "07_wash", "08_lost"]
+	var part: MeshInstance3D = Furniture.poster(holder, ids[_poster_index % ids.size()] + ".jpg", Vector2(0.86, 1.2), Vector3(0, 1.85, -0.03))
+	_poster_index += 1
+	part.rotation.z = rng.randf_range(-0.07, 0.07)
+	if rng.randf() < 0.35:
+		Furniture.poster(holder, "blood.svg", Vector2(0.9, 0.9), Vector3(rng.randf_range(-0.4, 0.4), 1.5, -0.036))
+
+
+static func _flask_shelf(holder: Node3D, rng: RandomNumberGenerator) -> void:
+	for level: int in 2:
+		var y: float = 1.35 + level * 0.5
+		piece(holder, Vector3(1.5, 0.05, 0.28), Vector3(0, y, -0.12), Surfaces.of("crate", 1.0, Color(0.6, 0.5, 0.4)))
+		for index: int in 6:
+			if rng.randf() < 0.85:
+				Furniture.flask(holder, Vector3(index * 0.24 - 0.6, y + 0.025, -0.13), rng.randi_range(0, 3), Color.from_hsv(rng.randf(), 0.8, 1.0), rng.randf_range(0.9, 1.25))
+
+
+static func _clipboard(root: Node3D, doc: Dictionary) -> void:
+	var step: Vector2i = doc["step"]
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.position = Lore.point_of(doc) + Vector3(step.x, 0, step.y) * 0.03
+	holder.rotation.y = atan2(step.x, step.y)
+	piece(holder, Vector3(0.52, 0.72, 0.03), Vector3(0, 1.5, -0.02), Furniture.paint(Color(0.35, 0.2, 0.1)))
+	Furniture.poster(holder, "12_paper.jpg", Vector2(0.44, 0.62), Vector3(0, 1.48, -0.045), 0.35)
+	piece(holder, Vector3(0.2, 0.06, 0.04), Vector3(0, 1.83, -0.05), Surfaces.of("plate", 1.0, STEEL))
+	var lamp := SpotLight3D.new()
+	lamp.position = Vector3(0, 2.4, -0.7)
+	lamp.rotation = Vector3(-0.9, PI, 0)
+	lamp.light_color = Color(1.0, 0.9, 0.7)
+	lamp.light_energy = 2.5
+	lamp.spot_range = 2.2
+	lamp.spot_angle = 26.0
+	holder.add_child(lamp)
+
+
+## Разлетевшиеся отчёты.
+static func _papers(root: Node3D, level: LevelInfo, area: Rect2i, rng: RandomNumberGenerator, count: int) -> void:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(0.24, 0.34)
+	multi.mesh = sheet
+	multi.instance_count = count
+	for index: int in count:
+		var point := Vector3(rng.randf_range(area.position.x + 0.15, area.end.x - 0.15), 0, rng.randf_range(area.position.y + 0.15, area.end.y - 0.15)) * LevelInfo.CELL
+		point.y = 0.012 + index * 0.0004 if level.is_walkable(point) else -1.0
+		var turn := Basis(Vector3.UP, rng.randf() * TAU).rotated(Vector3.RIGHT, rng.randf_range(-0.05, 0.05))
+		multi.set_instance_transform(index, Transform3D(turn, point))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.material_override = (Furniture.poster(root, "12_paper.jpg", Vector2.ONE * 0.01, Vector3(0, -5, 0))).material_override
+	node.layers = Types.LAYER_ACTORS
+	root.add_child(node)
+
+
+## Мелочь под ногами: осколки, пролитые колбы, шприцы, кожура, пятна крови.
+static func _debris(root: Node3D, level: LevelInfo, area: Rect2i, rng: RandomNumberGenerator) -> void:
+	for index: int in 16:
+		var point := Vector3(rng.randf_range(area.position.x + 0.2, area.end.x - 0.2), 0, rng.randf_range(area.position.y + 0.2, area.end.y - 0.2)) * LevelInfo.CELL
+		if not level.is_walkable(point):
+			continue
+		var color: Color = Color.from_hsv(rng.randf(), 0.8, 1.0)
+		match index % 5:
+			0:
+				for shard: int in 7:
+					var glass: MeshInstance3D = piece(root, Vector3(0.09, 0.008, 0.05), point + Vector3(rng.randf_range(-0.3, 0.3), 0.02, rng.randf_range(-0.3, 0.3)), Furniture.paint(Color(0.8, 0.97, 1.0, 0.45), 0.03))
+					glass.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0)
+				Furniture.ball(root, Vector3(0.6, 0.012, 0.45), point, Furniture.paint(Color(color, 0.8), 0.05, 0.5))
+			1:
+				var holder := Node3D.new()
+				root.add_child(holder)
+				holder.position = point + Vector3(0, 0.08, 0)
+				holder.rotation = Vector3(PI * 0.5, 0, rng.randf() * TAU)
+				Furniture.flask(holder, Vector3.ZERO, 0, color, 1.1)
+			2:
+				var syringe: MeshInstance3D = Furniture.tube(root, 0.025, 0.025, 0.2, point + Vector3.UP * 0.03, Furniture.paint(Color(0.9, 1.0, 1.0, 0.6), 0.1))
+				syringe.rotation = Vector3(PI * 0.5, rng.randf() * TAU, 0)
+			3:
+				if Surfaces.detailed:
+					var blood := Decal.new()
+					blood.texture_albedo = load("res://assets/posters/blood.svg") as Texture2D
+					blood.size = Vector3(1, 0, 1) * rng.randf_range(1.0, 2.4) + Vector3.UP * 0.5
+					blood.position = point
+					blood.rotation.y = rng.randf() * TAU
+					blood.cull_mask = Types.LAYER_WORLD
+					root.add_child(blood)
+			4:
+				Furniture.banana(root, point + Vector3.UP * 0.06, 0.4, rng.randf() * TAU)
 
 
 static func _screen(holder: Node3D, size: Vector2, point: Vector3, color: Color, random_seed: int) -> void:

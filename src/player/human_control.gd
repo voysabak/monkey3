@@ -5,6 +5,8 @@ extends Node
 signal map_requested
 signal notes_requested
 signal pause_requested
+## E, когда подбирать нечего: прочитать документ рядом.
+signal use_requested
 
 const GESTURE_KEYS: Dictionary[Key, Types.Gesture] = {
 	KEY_1: Types.Gesture.FORWARD, KEY_2: Types.Gesture.LEFT, KEY_3: Types.Gesture.RIGHT,
@@ -86,7 +88,8 @@ func _key(key: Key) -> void:
 	elif key == KEY_SPACE:
 		player.session.request_dodge(player.role, player.right() * player.wish.x + player.forward() * player.wish.y)
 	elif key == KEY_E:
-		player.session.request_pickup(player.role)
+		if not player.session.request_pickup(player.role):
+			use_requested.emit()
 	elif key == KEY_Q:
 		_place_marker()
 	elif key == KEY_R:

@@ -2,6 +2,8 @@ class_name Hud
 extends Control
 ## Ролевой HUD: здоровье, цель, перезарядки, метки, реплики напарницы.
 
+signal announced
+
 const CONTROLS: Dictionary[Types.Role, String] = {
 	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E взять / читать · N записки",
 	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
@@ -36,6 +38,10 @@ var _notice: String = ""
 var _notice_until: float = 0.0
 var _slime: float = 0.0
 var _slime_seconds: float = 1.0
+var _announce: String = ""
+var _announce_until: float = -1.0
+var _announce_at: float = 14.0
+var _announce_index: int = randi() % 7
 var _hurt: float = 0.0
 var _swing: float = 0.0
 var _hit: float = 0.0
@@ -148,6 +154,12 @@ func _process(delta: float) -> void:
 	_slime = maxf(0.0, _slime - delta / _slime_seconds)
 	_swing = maxf(0.0, _swing - delta * 4.0)
 	_hit = maxf(0.0, _hit - delta * 3.0)
+	if session != null and session.clock >= _announce_at:
+		_announce_at = session.clock + randf_range(32.0, 48.0)
+		_announce_index += 1
+		_announce = Lore.ANNOUNCEMENTS[_announce_index % Lore.ANNOUNCEMENTS.size()]
+		_announce_until = session.clock + 6.0
+		announced.emit()
 	queue_redraw()
 
 
@@ -182,6 +194,10 @@ func _draw() -> void:
 		_text(Vector2(middle.x, bottom - 26), "Команды слепой:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
+	elif not Lore.nearest(human.player.global_position).is_empty():
+		_text(middle + Vector2(0, 90), "E — понюхать бумагу" if _role == Types.Role.BLIND else "E — прочитать", 20, UiKit.INK)
+	if session.clock < _announce_until and _role != Types.Role.DEAF:
+		_text(Vector2(middle.x, 112), "Громкоговоритель: «%s»" % _announce, 19, Color(0.75, 0.9, 0.8))
 
 
 ## Сопли монстра стекают по экрану.

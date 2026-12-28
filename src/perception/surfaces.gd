@@ -37,8 +37,8 @@ static func skin(roughness: float, wet: float, meters: float, blotches: bool = f
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE / meters
 	if blotches:
-		material.albedo_texture = load("res://assets/textures/rust_color.jpg") as Texture2D
-		material.albedo_color = Color(1.9, 2.3, 2.6)
+		material.albedo_texture = load("res://assets/textures/concrete_color.jpg") as Texture2D
+		material.albedo_color = Color(1.5, 1.45, 1.4)
 		material.roughness_texture = load("res://assets/textures/panel_orm.jpg") as Texture2D
 		material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		material.normal_scale = 3.0
@@ -60,7 +60,7 @@ static func model(parent: Node3D, id: String, material: Material) -> MeshInstanc
 
 
 ## Мех: несколько прозрачных слоёв поверх модели.
-static func fur(parent: Node3D, id: String, length: float) -> void:
+static func fur(parent: Node3D, id: String, length: float, density: float = 210.0) -> void:
 	var shells: int = 16 if GameSettings.high_graphics else 7
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -72,6 +72,7 @@ static func fur(parent: Node3D, id: String, length: float) -> void:
 	material.shader = load("res://src/perception/fur.gdshader") as Shader
 	material.set_shader_parameter("shells", float(shells))
 	material.set_shader_parameter("fur_length", length)
+	material.set_shader_parameter("density", density)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
 	node.material_override = material
