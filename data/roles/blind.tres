@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RoleBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/role_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = 3
+attack_damage = 100
+attack_cooldown = 1.0
+attack_range = 2.9
+dodge_window = 0.4
+dodge_cooldown = 3.0
+marker_duration = 0.0
+marker_cooldown = 0.0
+echo_interval = 6.5
+echo_duration = 1.0
+echo_radius = 12.0
+upgrade_stat = &"attack_damage"
+upgrade_step = 20.0
+upgrade_limit = 0.0

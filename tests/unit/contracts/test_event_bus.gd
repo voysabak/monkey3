@@ -1,0 +1,20 @@
+extends TestCase
+## Набор сигналов совпадает с ARCHITECTURE.md, раздел 6.
+
+const EXPECTED: Array[String] = [
+	"phase_changed", "team_health_changed", "player_attacked", "player_dodged",
+	"enemy_windup_started", "enemy_attack_resolved", "enemy_damaged", "enemy_died",
+	"marker_placed", "marker_removed", "gesture_shown", "note_updated",
+	"loot_spawned", "vote_updated", "vote_finished", "upgrade_applied", "match_ended",
+]
+
+
+func test_signals() -> void:
+	var names: Array[String] = []
+	var script: GDScript = load("res://src/contracts/event_bus.gd") as GDScript
+	for item: Dictionary in script.get_script_signal_list():
+		names.append(item["name"])
+	names.sort()
+	var expected: Array[String] = EXPECTED.duplicate()
+	expected.sort()
+	check_equal(names, expected, "сигналы шины")

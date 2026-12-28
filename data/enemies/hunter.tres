@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/enemy_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hunter"
+max_health = 500
+attack_damage = 1
+windup_duration = 1.2
+attack_pause = 2.0
