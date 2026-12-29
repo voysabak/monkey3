@@ -51,6 +51,7 @@ static func hide(session: Session, role: Types.Role) -> void:
 
 
 static func kill_hunter(session: Session) -> void:
+	session.hunter.armored = false
 	session.hunter.receive_hit(Types.Role.BLIND, session.hunter.health)
 
 

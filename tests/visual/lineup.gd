@@ -32,6 +32,7 @@ func _ready() -> void:
 	await _critters()
 	await _weapons()
 	await _brute()
+	await _plate()
 	get_tree().quit()
 
 
@@ -141,6 +142,22 @@ func _brute() -> void:
 			await get_tree().process_frame
 		model.process_mode = Node.PROCESS_MODE_DISABLED
 	await _shot("brute", Vector3(0.6, 1.9, 74.4), Vector3(0, 1.35, 80))
+
+
+## Спина босса: с пластиной и без неё.
+func _plate() -> void:
+	_session.hunter.armored = true
+	for index: int in 2:
+		_session.hunter._open_until = -1.0 if index == 0 else INF
+		_session.hunter.weak_side = Types.Side.BACK
+		var model: HunterModel = HunterModel.create(_session.hunter)
+		add_child(model)
+		model.position = Vector3((index - 0.5) * 2.6, 0, 100)
+		model.rotation.y = PI - 0.4
+		await get_tree().process_frame
+		await get_tree().process_frame
+		model.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot("plate", Vector3(0, 2.3, 94.6), Vector3(0, 1.5, 100))
 
 
 func _shot(title: String, from: Vector3, to: Vector3) -> void:
