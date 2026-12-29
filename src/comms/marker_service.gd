@@ -10,6 +10,8 @@ const AUTHORS: Dictionary[Types.MarkerKind, Types.Role] = {
 }
 
 var positions: Dictionary[Types.MarkerKind, Vector3] = {}
+## На ком стоит красная метка.
+var marked: Monster = null
 var _session: Session
 var _expires: Dictionary[Types.MarkerKind, float] = {}
 var _ready_at: Dictionary[Types.MarkerKind, float] = {}
@@ -34,13 +36,16 @@ func place_route(role: Types.Role, point: Vector3) -> bool:
 
 
 func place_combat(role: Types.Role) -> bool:
-	var hunter: Hunter = _session.hunter
-	if hunter == null or not hunter.is_alive():
-		return false
 	var author: Player = _session.players[role]
-	if not author.can_see(hunter.global_position, COMBAT_RANGE, COMBAT_AIM_DEGREES):
+	var best: Monster = null
+	for monster: Monster in _session.monsters():
+		if author.can_see(monster.global_position, COMBAT_RANGE, COMBAT_AIM_DEGREES) and (best == null \
+				or author.global_position.distance_to(monster.global_position) < author.global_position.distance_to(best.global_position)):
+			best = monster
+	if best == null or not _place(role, Types.MarkerKind.COMBAT, best.global_position):
 		return false
-	return _place(role, Types.MarkerKind.COMBAT, hunter.global_position)
+	marked = best
+	return true
 
 
 func remove(kind: Types.MarkerKind) -> void:
@@ -54,12 +59,12 @@ func update() -> void:
 			remove(kind)
 	if not is_active(Types.MarkerKind.COMBAT):
 		return
-	var hunter: Hunter = _session.hunter
-	if hunter == null or not hunter.is_alive():
+	if not is_instance_valid(marked) or not marked.is_alive():
+		marked = null
 		remove(Types.MarkerKind.COMBAT)
-	elif _session.level.has_line(_session.players[Types.Role.DEAF].global_position, hunter.global_position):
+	elif _session.level.has_line(_session.players[Types.Role.DEAF].global_position, marked.global_position):
 		# За углом метка замирает там, где глухая видела монстра последний раз (Q-05).
-		positions[Types.MarkerKind.COMBAT] = hunter.global_position
+		positions[Types.MarkerKind.COMBAT] = marked.global_position
 
 
 func _place(role: Types.Role, kind: Types.MarkerKind, point: Vector3) -> bool:

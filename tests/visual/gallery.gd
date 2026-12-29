@@ -24,6 +24,7 @@ func _ready() -> void:
 	print("Загрузка матча: %d мс" % (Time.get_ticks_msec() - began))
 	var session: Session = game.session
 	var level: LevelInfo = session.level
+	TestWorld.skip_to_hunter(session)
 	add_child(_camera)
 	_camera.cull_mask = Types.LAYER_WORLD | Types.LAYER_ACTORS
 	_camera.fov = 75.0

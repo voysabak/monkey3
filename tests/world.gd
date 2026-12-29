@@ -9,6 +9,9 @@ static func create() -> Session:
 	session.rng.seed = 1
 	(Engine.get_main_loop() as SceneTree).root.add_child(session)
 	session.setup()
+	# Правила боя проверяются на Охотнике; гнездо и Тихони — в test_swarm.gd.
+	session.match_state.stages.assign([&"boss", &"boss", &"boss"])
+	session.match_state.escorts.assign([0, 0, 0])
 	session.match_state.start()
 	# face() ставит игрока за спину монстру; слабое место держим сбоку, чтобы урон был обычным.
 	session.hunter.weak_side = Types.Side.LEFT
@@ -18,6 +21,13 @@ static func create() -> Session:
 	# Первый вдох уже сделан: сам вдох проверяет test_chain.gd.
 	session.hunter._tell_until = 0.0
 	return session
+
+
+## Настоящий матч начинается с гнезда; для снимков сразу ставит Охотника.
+static func skip_to_hunter(session: Session) -> void:
+	session.match_state.stages.assign([&"boss", &"boss", &"boss"])
+	session.scatter()
+	session.spawn_hunter(1)
 
 
 static func destroy(session: Session) -> void:

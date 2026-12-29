@@ -212,7 +212,7 @@ func _crack_line(parent: Node3D, skin: TriangleMesh, side: Types.Side, line: Arr
 
 func _update_cracks() -> void:
 	for side: Types.Side in _cracks:
-		_cracks[side].visible = _hunter.is_alive() and side == _hunter.weak_side and not _hunter._session.is_dark()
+		_cracks[side].visible = _hunter.is_alive() and side == _hunter.weak_side and not _hunter.session.is_dark()
 
 
 func _process(delta: float) -> void:

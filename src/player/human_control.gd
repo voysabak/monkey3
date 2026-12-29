@@ -104,8 +104,9 @@ func _key(key: Key) -> void:
 		notes_requested.emit()
 	elif key == KEY_SPACE:
 		var direction: Vector3 = player.right() * player.wish.x + player.forward() * player.wish.y
-		if direction == Vector3.ZERO and player.session.hunter != null:
-			direction = player.session.hunter.escape_direction(player)
+		var threat: Monster = player.session.nearest_monster(player.global_position)
+		if direction == Vector3.ZERO and threat != null:
+			direction = threat.escape_direction(player)
 		player.session.request_dodge(player.role, direction)
 	elif key == KEY_E:
 		if not player.session.request_pickup(player.role):

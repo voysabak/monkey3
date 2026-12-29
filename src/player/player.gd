@@ -9,6 +9,7 @@ const BODY_GAP: float = 1.5
 const GRAVITY: float = 17.0
 const STAND_UP_SECONDS: float = 0.45
 const SAFE_SECONDS: float = 1.0
+const STEP_LENGTH: float = 2.1
 
 var role: Types.Role
 var session: Session
@@ -27,6 +28,7 @@ var down_until: float = -1.0
 var safe_until: float = -1.0
 ## Напарник-бот: уступает дорогу человеку, а не толкает его.
 var yields: bool = false
+var _stepped: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _lift: float = 0.0
 var _slime_factor: float = 1.0
@@ -114,13 +116,18 @@ func attack() -> bool:
 	if is_down() or attack_cooldown_left() > 0.0:
 		return false
 	_attack_ready_at = session.clock + session.stats.get_value(role, &"attack_cooldown")
-	var hunter: Hunter = session.hunter
-	var hit: bool = hunter != null and hunter.is_alive() and can_see(
-			hunter.global_position, session.stats.get_value(role, &"attack_range"),
-			session.stats.get_value(role, &"attack_arc"))
-	if hit:
-		hunter.take_attack(role, int(session.stats.get_value(role, &"attack_damage")), global_position)
-	EventBus.player_attacked.emit(role, hit)
+	var struck: Array[Monster] = []
+	for monster: Monster in session.monsters():
+		if can_see(monster.global_position, session.stats.get_value(role, &"attack_range"), session.stats.get_value(role, &"attack_arc")):
+			struck.append(monster)
+	struck.sort_custom(func(a: Monster, b: Monster) -> bool:
+		return global_position.distance_to(a.global_position) < global_position.distance_to(b.global_position))
+	# Бита слепой сметает всех перед ней, остальные бьют одного.
+	if role != Types.Role.BLIND:
+		struck = struck.slice(0, 1)
+	for monster: Monster in struck:
+		monster.take_attack(role, int(session.stats.get_value(role, &"attack_damage")), global_position)
+	EventBus.player_attacked.emit(role, not struck.is_empty())
 	return true
 
 
@@ -223,6 +230,10 @@ func _physics_process(delta: float) -> void:
 		if input.y < -0.1:
 			speed *= session.stats.get_value(role, &"back_speed_factor")
 		velocity = (right() * input.x + forward() * input.y) * speed
+	_stepped += velocity.length() * delta
+	if _stepped >= STEP_LENGTH:
+		_stepped = 0.0
+		session.make_noise(role, Session.STEP_NOISE)
 	velocity += _separation()
 	move_and_slide()
 	global_position.y = 0.0

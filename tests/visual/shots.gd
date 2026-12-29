@@ -26,6 +26,7 @@ func _ready() -> void:
 	add_child(_game)
 	_game.start(_role, 1)
 	var session: Session = _game.session
+	TestWorld.skip_to_hunter(session)
 	var me: Player = session.players[_role]
 	if _part == "rooms":
 		_game._resume()

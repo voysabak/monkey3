@@ -22,7 +22,7 @@ func _ready() -> void:
 		"monkey_leg": _monkey_leg,
 		"hunter_body": _hunter_body, "hunter_head": _hunter_head, "hunter_jaw": _hunter_jaw,
 		"hunter_arm_l": _hunter_arm.bind(-1.0), "hunter_arm_r": _hunter_arm.bind(1.0), "hunter_leg": _hunter_leg,
-		"banana": _banana,
+		"banana": _banana, "sneezer": _sneezer, "whisper": _whisper,
 	}
 	for pose: StringName in Paws.POSES:
 		for side: float in [-1.0, 1.0]:
@@ -145,6 +145,42 @@ func _view_arm(s: Sculptor, side: float, pose: StringName) -> void:
 	var palm: Vector3 = Vector3(-side, 0, 0) if pose == &"grip" else Vector3.DOWN
 	var thumb: Vector3 = Vector3.UP if pose == &"grip" else Vector3(-side, 0, 0)
 	_hand(s, Vector3.ZERO, Vector3.FORWARD, palm, thumb, Paws.VIEW_SIZE, pose)
+
+
+## Чихун: мохнатый шар с огромным носом и ртом до ушей.
+func _sneezer(s: Sculptor) -> void:
+	var moss := Color(0.42, 0.52, 0.22, 1.0)
+	s.ball(Vector3(0, 0.34, 0.02), Vector3(0.27, 0.25, 0.25), moss)
+	s.ball(Vector3(0, 0.29, -0.1), Vector3(0.2, 0.17, 0.17), Color(0.75, 0.7, 0.45, 0.0), 0.06)
+	for side: float in [-1.0, 1.0]:
+		s.limb(Vector3(side * 0.11, 0.16, 0.0), Vector3(side * 0.12, 0.05, -0.02), 0.05, 0.04, moss, 0.03)
+		s.ball(Vector3(side * 0.12, 0.03, -0.07), Vector3(0.055, 0.03, 0.09), PINK, 0.02)
+		s.limb(Vector3(side * 0.23, 0.33, -0.03), Vector3(side * 0.31, 0.22, -0.13), 0.032, 0.026, moss, 0.02)
+		s.ball(Vector3(side * 0.31, 0.2, -0.15), Vector3.ONE * 0.036, PINK, 0.01)
+		s.ball(Vector3(side * 0.17, 0.58, 0.03), Vector3(0.05, 0.09, 0.03), moss, 0.03)
+	s.ball(Vector3(0, 0.37, -0.29), Vector3(0.085, 0.07, 0.08), Color(0.9, 0.35, 0.28, 0.0), 0.02)
+	s.carve(Vector3(0, 0.23, -0.27), Vector3(0.17, 0.055, 0.1), RAW, 0.02)
+	for side: float in [-1.0, 1.0]:
+		s.carve(Vector3(side * 0.03, 0.34, -0.36), Vector3(0.016, 0.014, 0.02), RAW, 0.006)
+
+
+## Тихоня: длинная капля без ног, палец прижат ко рту — «тсс».
+func _whisper(s: Sculptor) -> void:
+	var veil := Color(0.72, 0.8, 0.86, 0.0)
+	s.ball(Vector3(0, 0.95, 0), Vector3(0.17, 0.2, 0.17), veil)
+	s.limb(Vector3(0, 0.85, 0.01), Vector3(0, 0.35, 0.04), 0.12, 0.19, veil, 0.08)
+	for index: int in 5:
+		var angle: float = TAU * index / 5.0
+		s.limb(Vector3(cos(angle) * 0.1, 0.35, 0.04 + sin(angle) * 0.1), Vector3(cos(angle) * 0.17, 0.12, 0.06 + sin(angle) * 0.17), 0.07, 0.02, veil, 0.05)
+	s.limb(Vector3(0.12, 0.72, 0), Vector3(0.25, 0.58, -0.1), 0.04, 0.03, veil, 0.03)
+	s.limb(Vector3(0.25, 0.58, -0.1), Vector3(0.04, 0.8, -0.2), 0.03, 0.024, veil, 0.01)
+	s.limb(Vector3(0.04, 0.8, -0.2), Vector3(0.0, 0.9, -0.2), 0.016, 0.012, veil, 0.008)
+	s.limb(Vector3(-0.12, 0.72, 0), Vector3(-0.22, 0.45, -0.04), 0.04, 0.03, veil, 0.03)
+	for finger: int in 3:
+		s.limb(Vector3(-0.22, 0.45, -0.04), Vector3(-0.25 + finger * 0.03, 0.3, -0.07), 0.018, 0.01, veil, 0.008)
+	for side: float in [-1.0, 1.0]:
+		s.carve(Vector3(side * 0.065, 1.0, -0.15), Vector3(0.04, 0.055, 0.05), Color(0.03, 0.04, 0.06, 0.0), 0.02)
+	s.carve(Vector3(0, 0.87, -0.165), Vector3(0.025, 0.03, 0.03), Color(0.03, 0.04, 0.06, 0.0), 0.01)
 
 
 func _hunter_body(s: Sculptor) -> void:

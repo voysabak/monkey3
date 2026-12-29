@@ -115,24 +115,28 @@ func update(delta: float) -> void:
 	for flyer: Flyer in flyers.duplicate():
 		if _session.clock >= flyer.expires or not (_fly_ear(flyer, delta) if flyer.id == &"ears" else _fly_bat(flyer, delta)):
 			flyers.erase(flyer)
-	if not _has_enemy():
-		return
-	var hunter: Hunter = _session.hunter
+	for monster: Monster in _session.monsters():
+		_trap(monster)
+
+
+## Дискотека и кожура ловят любого, кто подошёл.
+func _trap(monster: Monster) -> void:
 	if is_disco_on():
 		var disco: AbilityBalance = info(Types.Role.DEAF, 1)
-		if hunter.global_position.distance_to(disco_point) < disco.reach and _session.level.has_line(disco_point, hunter.global_position):
+		if monster.global_position.distance_to(disco_point) < disco.reach and _session.level.has_line(disco_point, monster.global_position):
 			# Танец кончается вместе с музыкой.
-			hunter.stun(&"dance", minf(disco.stun, disco_until - _session.clock + 0.3))
+			monster.stun(&"dance", minf(disco.stun, disco_until - _session.clock + 0.3))
 	var trap: AbilityBalance = info(Types.Role.MUTE, 1)
 	for peel: Vector3 in peels.duplicate():
-		if hunter.leap_progress == 0.0 and hunter.global_position.distance_to(peel) < trap.reach \
-				and hunter.stun(&"slip", trap.stun, hunter.facing() * 5.0):
+		if (monster is Hunter and (monster as Hunter).leap_progress > 0.0) or monster.global_position.distance_to(peel) >= trap.reach:
+			continue
+		if monster.stun(&"slip", trap.stun, monster.velocity.normalized() * 5.0):
 			peels.erase(peel)
-			hunter.receive_hit(Types.Role.MUTE, trap.damage)
+			monster.receive_hit(Types.Role.MUTE, trap.damage)
 
 
 func _has_enemy() -> bool:
-	return _session.hunter != null and _session.hunter.is_alive()
+	return not _session.monsters().is_empty()
 
 
 func _ahead(player: Player, distance: float) -> Vector3:
@@ -153,31 +157,31 @@ func _launch(data: AbilityBalance, direction: Vector3, side: float) -> void:
 
 
 func _scream(data: AbilityBalance, point: Vector3) -> void:
-	if not _has_enemy():
-		return
-	var hunter: Hunter = _session.hunter
-	var offset: Vector3 = hunter.global_position - point
-	if offset.length() > data.reach or not _session.level.has_line(point, hunter.global_position):
-		return
-	hunter.stun(&"scream", data.stun, offset.normalized() * 15.0)
-	hunter.receive_hit(Types.Role.MUTE, data.damage)
+	for monster: Monster in _session.monsters():
+		var offset: Vector3 = monster.global_position - point
+		if offset.length() > data.reach or not _session.level.has_line(point, monster.global_position):
+			continue
+		monster.stun(&"scream", data.stun, offset.normalized() * 15.0)
+		monster.receive_hit(Types.Role.MUTE, data.damage)
 
 
 func _burn(data: AbilityBalance) -> void:
 	var blind: Player = _session.players[Types.Role.BLIND]
-	if _has_enemy() and blind.can_see(_session.hunter.global_position, data.reach, LASER_ARC):
-		_session.hunter.receive_hit(Types.Role.BLIND, data.damage)
+	for monster: Monster in _session.monsters():
+		if blind.can_see(monster.global_position, data.reach, LASER_ARC):
+			monster.receive_hit(Types.Role.BLIND, data.damage)
 
 
 ## Уши летят по проходам, поэтому находят монстра и за углом. false — пора убрать.
 func _fly_ear(ear: Flyer, delta: float) -> bool:
-	if not _has_enemy():
+	var prey: Monster = _session.nearest_monster(ear.position)
+	if prey == null:
 		return false
 	var data: AbilityBalance = info(Types.Role.DEAF, 0)
-	var goal: Vector3 = _session.hunter.global_position
+	var goal: Vector3 = prey.global_position
 	if ear.position.distance_to(goal) < data.reach:
-		_session.hunter.stun(&"ears", data.stun)
-		_session.hunter.receive_hit(Types.Role.DEAF, data.damage)
+		prey.stun(&"ears", data.stun)
+		prey.receive_hit(Types.Role.DEAF, data.damage)
 		return false
 	var next: Vector3 = goal
 	if not _session.level.has_line(ear.position, goal):
@@ -207,7 +211,8 @@ func _fly_bat(bat: Flyer, delta: float) -> bool:
 		bat.struck = false
 	else:
 		bat.position = step
-	if not bat.struck and _has_enemy() and bat.position.distance_to(_session.hunter.global_position) < 1.2:
+	var prey: Monster = _session.nearest_monster(bat.position)
+	if not bat.struck and prey != null and bat.position.distance_to(prey.global_position) < 1.2:
 		bat.struck = true
-		_session.hunter.take_attack(Types.Role.BLIND, data.damage, home)
+		prey.take_attack(Types.Role.BLIND, data.damage, home)
 	return true

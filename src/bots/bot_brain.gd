@@ -56,6 +56,7 @@ func setup(new_player: Player, human_role: Types.Role) -> void:
 	EventBus.command_given.connect(_on_command)
 	EventBus.shout_given.connect(_on_shout)
 	EventBus.enemy_inhaled.connect(_on_inhale)
+	EventBus.critter_windup.connect(_on_critter_windup)
 
 
 func _physics_process(_delta: float) -> void:
@@ -68,9 +69,13 @@ func _physics_process(_delta: float) -> void:
 		return
 	if session.clock >= _dodge_at:
 		_dodge_at = INF
-		if session.hunter != null:
-			session.request_dodge(player.role, session.hunter.escape_direction(player))
-	if _enemy_near():
+		var threat: Monster = session.nearest_monster(player.global_position)
+		if threat != null:
+			session.request_dodge(player.role, threat.escape_direction(player))
+	var critter: Critter = _critter_near()
+	if critter != null:
+		_fight_critter(critter)
+	elif _enemy_near():
 		if _fight_since < 0.0:
 			_fight_since = session.clock
 			_swing_at = session.clock + 1.5
@@ -83,6 +88,39 @@ func _physics_process(_delta: float) -> void:
 		_call_tracks()
 	elif player.role == Types.Role.MUTE:
 		_listen()
+
+
+## Ближайший мелкий, о котором обезьяна знает сама или по метке глухой.
+func _critter_near() -> Critter:
+	var best: Critter = null
+	for monster: Monster in session.monsters():
+		var known: bool = monster.is_sensed_by(player.role) or session.markers.marked == monster
+		var distance: float = player.global_position.distance_to(monster.global_position)
+		if monster is Critter and known and distance < 9.0 and session.level.has_line(player.global_position, monster.global_position) \
+				and (best == null or distance < player.global_position.distance_to(best.global_position)):
+			best = monster as Critter
+	# Пока рядом большой, мелких бьют, только если те вплотную.
+	if best != null and _enemy_near() and player.global_position.distance_to(best.global_position) > 3.0:
+		return null
+	return best
+
+
+func _fight_critter(critter: Critter) -> void:
+	player.look_toward(critter.global_position, 0.3)
+	if player.role == Types.Role.DEAF and critter.unseen:
+		session.request_combat_marker(player.role)
+	if player.global_position.distance_to(critter.global_position) > 2.2:
+		_walk(critter.global_position, false)
+	elif session.clock >= _swing_at and session.request_attack(player.role):
+		_swing_at = session.clock + session.rng.randf_range(1.0, 1.7)
+
+
+func _on_critter_windup(id: int, target: Types.Role, seconds: float) -> void:
+	if target != player.role or not is_inside_tree():
+		return
+	for monster: Monster in session.others:
+		if monster.id == id and monster.is_sensed_by(player.role) and session.rng.randf() < 0.6:
+			_dodge_at = session.clock + seconds - session.stats.get_value(player.role, &"dodge_window") * 0.5
 
 
 func _enemy_near() -> bool:
@@ -236,7 +274,8 @@ func _on_command(command: Types.Command) -> void:
 		Types.Command.ATTACK:
 			_swing_ordered_until = session.clock + 1.5
 		Types.Command.DODGE:
-			session.request_dodge(player.role, session.hunter.escape_direction(player) if session.hunter != null else -player.forward())
+			var threat: Monster = session.nearest_monster(player.global_position)
+			session.request_dodge(player.role, threat.escape_direction(player) if threat != null else -player.forward())
 		_:
 			_order = command
 			_command_until = session.clock + 4.0
@@ -260,8 +299,9 @@ func _on_shout(shout: Types.Shout) -> void:
 			await _pause(session.rng.randf_range(0.25, 0.5))
 			session.request_gesture(player.role, Types.Gesture.DANGER)
 		Types.Shout.HEAR:
-			if session.hunter != null and session.hunter.is_alive():
-				_known = session.hunter.global_position
+			for monster: Monster in session.monsters():
+				if monster.is_sensed_by(Types.Role.BLIND):
+					_known = monster.global_position
 		Types.Shout.COME:
 			_summoned_until = session.clock + 5.0
 		Types.Shout.WHERE:
@@ -275,9 +315,10 @@ func _pause(seconds: float) -> void:
 
 ## Немая слышит монстра рядом и без подсказок.
 func _listen() -> void:
-	var hunter: Hunter = session.hunter
-	if hunter != null and hunter.is_alive() and player.global_position.distance_to(hunter.global_position) < 16.0:
-		_known = hunter.global_position
+	for monster: Monster in session.monsters():
+		if not monster.quiet and player.global_position.distance_to(monster.global_position) < 16.0:
+			_known = monster.global_position
+			return
 
 
 ## Глухая видит следы и говорит немой, куда они ведут.
@@ -420,6 +461,11 @@ func _speak() -> void:
 		return
 	if human != Types.Role.BLIND:
 		return
+	var small: Monster = session.nearest_monster(blind.global_position)
+	if small is Critter and small.global_position.distance_to(blind.global_position) < 7.0 \
+			and session.level.has_line(player.global_position, small.global_position):
+		_guide_to_critter(blind, small as Critter)
+		return
 	var guide: Player = session.players[Types.Role.MUTE]
 	var goal: Vector3 = session.loot_position if session.has_loot() else guide.global_position
 	if session.has_loot() and blind.global_position.distance_to(goal) < Session.PICKUP_DISTANCE:
@@ -430,6 +476,18 @@ func _speak() -> void:
 		_say("Иди %s." % relative_name(blind, step), 1.4)
 	elif not session.has_loot():
 		_say("Стой, мы рядом.", 3.0)
+
+
+func _guide_to_critter(blind: Player, critter: Critter) -> void:
+	EventBus.bot_pointed.emit(critter.global_position)
+	var title: String = "Невидимка" if critter.unseen else "Мелкий"
+	var side: String = relative_name(blind, critter.global_position)
+	if side != "прямо":
+		_say("%s %s!" % [title, {"направо": "справа", "налево": "слева", "назад": "сзади"}[side]], 0.8)
+	elif critter.global_position.distance_to(blind.global_position) > 2.6:
+		_say("%s прямо!" % title, 0.8)
+	else:
+		_say("Перед тобой! БЕЙ!", 0.7)
 
 
 ## Ведёт слепую в бою: к слабому месту, когда монстр открыт, иначе прямо к нему.
@@ -566,10 +624,10 @@ func _answer_notes() -> void:
 	if session.clock < _note_at:
 		return
 	var text: String = "Слышу рык рядом!"
-	var hunter: Hunter = session.hunter
-	if hunter == null or not hunter.is_alive():
-		text = "Тихо. Монстра нет."
-	elif player.global_position.distance_to(hunter.global_position) > 16.0:
+	var threat: Monster = session.nearest_monster(player.global_position)
+	if threat == null:
+		text = "Тихо. Монстров нет."
+	elif player.global_position.distance_to(threat.global_position) > 16.0:
 		text = "Пока тихо."
 	if player.role == Types.Role.MUTE:
 		var room: StringName = session.level.room_at(player.global_position)

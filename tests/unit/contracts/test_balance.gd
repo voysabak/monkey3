@@ -59,6 +59,10 @@ func test_enemy_and_match() -> void:
 	var rules: MatchBalance = load("res://data/match.tres") as MatchBalance
 	check_equal(rules.team_health, 9, "здоровье отряда")
 	check_equal(rules.time_limit, 600.0, "лимит матча")
-	check_equal(rules.enemy_count, 3, "число монстров")
+	check_equal(rules.stages.size(), 3, "число охот")
+	check_equal(rules.stages[0], &"swarm", "сначала гнездо")
+	check(rules.swarm.has(&"whisper"), "в гнезде есть невидимка")
+	for kind: StringName in [&"sneezer", &"whisper"]:
+		check_equal(Critter.balance(kind).health, 40, "две лапы или одна бита: %s" % kind)
 	check_equal(rules.reconnect_timeout, 120.0, "ожидание игрока")
 	check_equal(rules.max_dodge_latency_grace, 0.15, "поправка на задержку")

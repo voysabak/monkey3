@@ -6,6 +6,8 @@
 script = ExtResource("1")
 team_health = 9
 time_limit = 600.0
-enemy_count = 3
+stages = Array[StringName]([&"swarm", &"boss", &"boss"])
+swarm = Array[StringName]([&"sneezer", &"sneezer", &"sneezer", &"sneezer", &"whisper"])
+escorts = Array[int]([0, 1, 2])
 reconnect_timeout = 120.0
 max_dodge_latency_grace = 0.15
