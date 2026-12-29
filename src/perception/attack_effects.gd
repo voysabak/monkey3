@@ -1,10 +1,8 @@
 class_name AttackEffects
 extends Node3D
-## Предупреждения и эффекты атак монстра: зона на полу, слизь, язык, брызги.
+## Эффекты атак монстра: слизь, язык, бочка, брызги. Заранее ничего не показывают (Q-06).
 
 var _session: Session
-var _zone: MeshInstance3D = MeshInstance3D.new()
-var _zone_material: StandardMaterial3D = StandardMaterial3D.new()
 var _tongue: MeshInstance3D
 var _tongue_until: float = -1.0
 var _barrel: Node3D = Node3D.new()
@@ -20,13 +18,6 @@ static func create(session: Session) -> AttackEffects:
 
 
 func _build() -> void:
-	_zone_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_zone_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_zone_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_zone.material_override = _zone_material
-	_zone.layers = Types.LAYER_ACTORS
-	_zone.visible = false
-	add_child(_zone)
 	_tongue = Furniture.tube(self, 0.09, 0.05, 1.0, Vector3.ZERO, Furniture.paint(Color(0.75, 0.12, 0.2), 0.15))
 	_tongue.visible = false
 	add_child(_barrel)
@@ -44,11 +35,7 @@ func _build() -> void:
 
 
 func _on_windup(_id: int, target: Types.Role, _duration: float) -> void:
-	var hunter: Hunter = _session.hunter
-	_zone.visible = hunter.attack_id in [&"sneeze", &"leap", &"tongue", &"swipe", &"stomp", &"charge", &"throw", &"roar"]
 	_tongue_role = target
-	if _zone.visible:
-		_zone.mesh = _lane(hunter._attack.reach, 1.5) if hunter.attack_id == &"charge" else _fan(hunter._attack.reach, minf(hunter._attack.arc, 179.9))
 
 
 ## Ударная волна: кольцо пыли и осколки пола.
@@ -86,13 +73,6 @@ func _process(_delta: float) -> void:
 	var hunter: Hunter = _session.hunter
 	if hunter == null:
 		return
-	_zone.visible = _zone.visible and hunter.state == Hunter.State.WINDUP
-	if _zone.visible:
-		var leap: bool = hunter.attack_id in [&"leap", &"throw"]
-		_zone.global_position = (hunter.leap_to if leap else hunter.global_position) + Vector3.UP * 0.05
-		_zone.rotation.y = hunter.rotation.y
-		var pulse: float = 0.06 + 0.16 * hunter.windup_progress + 0.04 * sin(_session.clock * 22.0)
-		_zone_material.albedo_color = Color(Color(0.45, 0.9, 0.1) if hunter.attack_id == &"sneeze" else Color(1.0, 0.1, 0.05), pulse)
 	_update_barrel(hunter)
 	_tongue.visible = _session.clock < _tongue_until and hunter.is_alive()
 	if _tongue.visible:
@@ -105,38 +85,13 @@ func _process(_delta: float) -> void:
 
 ## Сначала бочка поднята над головой, потом летит по дуге.
 func _update_barrel(hunter: Hunter) -> void:
-	_barrel.visible = hunter.attack_id == &"throw" and hunter.state == Hunter.State.WINDUP and hunter.windup_progress > 0.15
+	_barrel.visible = hunter.attack_id == &"throw" and hunter.state == Hunter.State.WINDUP and hunter.windup_progress > 0.4
 	if not _barrel.visible:
 		return
 	var held: Vector3 = hunter.global_position + Vector3.UP * 3.2 + hunter.facing() * 0.2
 	var part: float = hunter.leap_progress
 	_barrel.global_position = held.lerp(hunter.leap_to + Vector3.UP * 0.4, part) + Vector3.UP * sin(part * PI) * 0.6
 	_barrel.rotation = Vector3(part * 11.0, hunter.rotation.y, PI * 0.5)
-
-
-static func _lane(length: float, half: float) -> QuadMesh:
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(half * 2.0, length)
-	mesh.orientation = PlaneMesh.FACE_Y
-	mesh.center_offset = Vector3(0, 0, -length * 0.5)
-	return mesh
-
-
-## Сектор на полу, вершина в начале координат, смотрит в -Z.
-static func _fan(reach: float, arc: float) -> ArrayMesh:
-	var points := PackedVector3Array()
-	var steps: int = 28
-	for index: int in steps:
-		points.append(Vector3.ZERO)
-		for next: int in [index, index + 1]:
-			var angle: float = deg_to_rad(lerpf(-arc, arc, float(next) / steps))
-			points.append(Vector3(sin(angle), 0, -cos(angle)) * reach)
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
 
 
 func _burst(point: Vector3, color: Color, amount: int, speed: float, spread: float, direction: Vector3, size: float) -> void:

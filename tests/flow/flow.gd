@@ -52,15 +52,21 @@ func _play(role: Types.Role) -> void:
 		me.pitch = -0.3
 		await _tap(KEY_Q)
 		_check(game.session.markers.is_active(Types.MarkerKind.ROUTE), "Q ставит зелёную метку")
+		await _tap(KEY_7)
+		_check(me.gesture == Types.Gesture.DANGER, "жест «берегись»")
 	if role == Types.Role.MUTE:
 		await _tap(KEY_R)
 		_check(game.session.lure.is_active(), "R бросает игрушку")
 	elif role == Types.Role.DEAF:
 		await _tap(KEY_2)
 		_check(game.session.players[Types.Role.BLIND].dodge_cooldown_left() > 0.0, "команда 2: слепая уклоняется")
+		await _tap(KEY_7)
+		_check(game.hud._speech.begins_with("Следы ведут"), "7 говорит, куда ведут следы")
 	else:
 		await _tap(KEY_Q)
 		_check(game.session.echo_cooldown_left() > 0.0, "Q включает эхо")
+		await _tap(KEY_1)
+		_check(game.hud._speech == "СЕЙЧАС УДАРИТ!", "1 кричит об атаке")
 	await _read(game, role, title)
 	await _notes(game, role)
 	await _pause(game, title)

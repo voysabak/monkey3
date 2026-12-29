@@ -65,6 +65,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _render(0.8, func(t: float, _n: float) -> float: return (sin(TAU * 740.0 * t) + sin(TAU * 1110.0 * t) * 0.6) * exp(-t * 4.0) * 0.5)
 		&"inhale":
 			return _render(1.5, func(t: float, n: float) -> float: return (n * 0.7 + _voice(t, 210.0 + 190.0 * t, n) * 0.5) * pow(absf(sin(t * 6.5)), 0.6) * minf(1.0, 0.25 + t * 0.6))
+		&"breath":
+			return _render(1.9, func(t: float, n: float) -> float: return (n * 1.1 + _voice(t, 60.0 + 70.0 * t, n) * 0.35) * pow(t / 1.9, 0.7) * minf(1.0, (1.9 - t) * 12.0))
 		&"sneeze":
 			return _render(0.8, func(t: float, n: float) -> float: return (n * 1.7 + _voice(t, 330.0 - 260.0 * t, n)) * exp(-t * 5.0))
 		&"crouch":

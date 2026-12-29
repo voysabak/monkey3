@@ -17,6 +17,8 @@ var lure: Lure
 var match_state: MatchState
 var players: Dictionary[Types.Role, Player] = {}
 var hunter: Hunter
+## Где монстр наследил в последний раз. INF — следов ещё нет.
+var last_track: Vector3 = Vector3.INF
 var loot_id: int = 0
 var loot_position: Vector3
 var abilities: AbilityService
@@ -32,6 +34,7 @@ func setup() -> void:
 	lure = Lure.new(self)
 	abilities = AbilityService.new(self)
 	match_state = MatchState.new(self)
+	EventBus.track_left.connect(func(point: Vector3, _direction: Vector3, _age: float) -> void: last_track = point)
 	add_child(LevelBuilder.build(level))
 	var spawn: Vector3 = level.room_center(LevelInfo.AIRLOCK)
 	for index: int in Types.PLAYABLE_ROLES.size():
@@ -157,6 +160,14 @@ func request_command(role: Types.Role, command: Types.Command) -> bool:
 	if not _can_act() or role != Types.Role.DEAF:
 		return false
 	EventBus.command_given.emit(command)
+	return true
+
+
+## Голос слепой: его слышит немая и передаёт жестом глухой.
+func request_shout(role: Types.Role, shout: Types.Shout) -> bool:
+	if not _can_act() or role != Types.Role.BLIND:
+		return false
+	EventBus.shout_given.emit(shout)
 	return true
 
 

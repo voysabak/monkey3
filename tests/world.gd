@@ -15,6 +15,8 @@ static func create() -> Session:
 	session.hunter._weak_until = INF
 	# Особые атаки проверяются отдельно, чтобы не вмешивались случайно.
 	session.hunter._special_ready_at = INF
+	# Первый вдох уже сделан: сам вдох проверяет test_chain.gd.
+	session.hunter._tell_until = 0.0
 	return session
 
 

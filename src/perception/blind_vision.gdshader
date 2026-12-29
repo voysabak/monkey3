@@ -7,6 +7,9 @@ uniform vec3 pulse_origin;
 uniform float pulse_age = 100.0;
 uniform float pulse_duration = 1.0;
 uniform float pulse_radius = 12.0;
+// Недавние звуки: место и радиус, который они освещают; отдельно — возраст в секундах.
+uniform vec4 sounds[8];
+uniform float sound_ages[8];
 uniform vec3 pulse_color : source_color = vec3(0.45, 0.85, 1.0);
 
 void vertex() {
@@ -40,7 +43,18 @@ void fragment() {
 	float grid = smoothstep(0.485, 0.5, max(lines.x, lines.y)) * 0.12;
 	float shade = 0.025 + 0.05 * abs(normal.z);
 	float light = (edge * 1.1 + grid + shade) * inside + ring * 0.35;
+	float heard = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float reach = sounds[i].w;
+		if (reach <= 0.0 || sound_ages[i] > 1.2) {
+			continue;
+		}
+		float away = distance(world, sounds[i].xyz);
+		float wave = reach * clamp(sound_ages[i] / 0.3, 0.0, 1.0);
+		heard = max(heard, (1.0 - smoothstep(reach * 0.35, reach, away)) * step(away, wave) * (1.0 - sound_ages[i] / 1.2));
+	}
+	light = light * fade + (edge * 0.9 + grid + shade) * heard;
 	// Между импульсами осталось лишь ощущение стен на расстоянии вытянутой руки.
 	float touch = edge * 0.16 * (1.0 - smoothstep(0.8, 2.6, length(center)));
-	ALBEDO = pulse_color * (light * fade + touch) + vec3(0.004, 0.006, 0.01);
+	ALBEDO = pulse_color * (light + touch) + vec3(0.004, 0.006, 0.01);
 }

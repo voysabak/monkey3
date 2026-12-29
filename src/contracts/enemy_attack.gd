@@ -10,6 +10,8 @@ extends Resource
 @export var reach: float
 @export var arc: float
 @export var damage: int
+## Бьёт звуком: глухой не вредит.
+@export var scream: bool = false
 @export var cooldown: float
 ## С какой фазы боя доступна: 1 — сразу, 2 — ранен, 3 — в ярости.
 @export var phase: int = 1

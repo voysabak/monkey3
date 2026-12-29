@@ -9,6 +9,8 @@ const RADIUS: float = 0.75
 const PERSONAL_SPACE: float = 2.0
 const ISOLATION_DISTANCE: float = 7.0
 const ISOLATION_BONUS: float = 5.0
+## Если за это время ударить не вышло, он вдыхает заново.
+const STALE_BREATH: float = 3.0
 
 ## Сила сотрясения от удара об пол.
 const IMPACTS: Dictionary[StringName, float] = {
@@ -56,6 +58,8 @@ var _used_at: Dictionary[StringName, float] = {}
 var _last_attack: StringName = &""
 var _retreat_until: float = -1.0
 var _roar_pending: bool = false
+## Когда кончится вдох перед атакой; отрицательное — ещё не вдыхал.
+var _tell_until: float = -1.0
 var _charge_direction: Vector3
 var _charge_started: float = 0.0
 var _charge_met: Array[Types.Role] = []
@@ -177,6 +181,7 @@ func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> boo
 		return false
 	state = State.STAGGER
 	stun_kind = kind
+	_tell_until = -1.0
 	windup_progress = 0.0
 	leap_progress = 0.0
 	_push = push
@@ -275,6 +280,7 @@ func _chase(delta: float) -> void:
 		_last_seen_point = player.global_position
 	elif _session.clock - _last_seen_at > data.forget_after:
 		state = State.PATROL
+		_tell_until = -1.0
 		_patrol_point = global_position
 		target = Types.Role.NONE
 		return
@@ -287,7 +293,7 @@ func _chase(delta: float) -> void:
 	if visible and _session.clock < _retreat_until:
 		_back_off(player, delta)
 		return
-	if visible and _session.clock >= _attack_ready_at:
+	if visible and _session.clock >= _attack_ready_at and _has_inhaled():
 		var choice: StringName = _choose_attack(player, distance)
 		if choice != &"":
 			var special: EnemyAttack = _find_special(choice)
@@ -300,6 +306,14 @@ func _chase(delta: float) -> void:
 		_brake(delta)
 		return
 	_move(_last_seen_point, data.rage_speed if enraged else data.chase_speed, delta)
+
+
+## Перед каждой атакой монстр вдыхает. Зрячие этого не замечают, слепая слышит и успевает крикнуть.
+func _has_inhaled() -> bool:
+	if _tell_until < 0.0 or _session.clock > _tell_until + STALE_BREATH:
+		_tell_until = _session.clock + data.tell_seconds
+		EventBus.enemy_inhaled.emit(id, data.tell_seconds)
+	return _session.clock >= _tell_until
 
 
 ## Отскакивает, не сводя глаз с цели: готовит дальнюю атаку.
@@ -372,6 +386,7 @@ func _start_attack(attack: EnemyAttack) -> void:
 	_last_attack = attack_id
 	_used_at[attack_id] = _session.clock
 	combo_index = 0
+	_tell_until = -1.0
 	if attack != null:
 		_ready_at[attack.id] = _session.clock + attack.cooldown
 	_begin_windup(attack.windup if attack != null else data.windup_duration)
@@ -544,7 +559,8 @@ func _resolve_attack() -> void:
 			var reached: bool = (role == target or attack_id != &"slam") and _in_zone(player)
 			if not reached and role != target:
 				continue
-			var avoided: bool = not reached or player.resolve_incoming(leap_to if attack_id == &"throw" else global_position)
+			var deaf_to_it: bool = role == Types.Role.DEAF and _attack != null and _attack.scream
+			var avoided: bool = not reached or deaf_to_it or player.resolve_incoming(leap_to if attack_id == &"throw" else global_position)
 			if not avoided:
 				hurt = true
 				_affect(player)

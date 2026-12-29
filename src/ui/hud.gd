@@ -9,17 +9,21 @@ const CONTROLS: Dictionary[Types.Role, String] = {
 	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
 	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · N записки",
 }
-const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне"
+const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне   7 следы ведут туда"
+const SHOUTS: String = "1 сейчас ударит!   2 слышу его!   3 ко мне!   4 куда идти?"
+const SHOUT_WORDS: Dictionary[Types.Shout, String] = {
+	Types.Shout.DANGER: "СЕЙЧАС УДАРИТ!", Types.Shout.HEAR: "Слышу его!", Types.Shout.COME: "Ко мне!", Types.Shout.WHERE: "Куда идти?",
+}
 const COMMAND_WORDS: Dictionary[Types.Command, String] = {
 	Types.Command.ATTACK: "Бей!", Types.Command.DODGE: "Додж!", Types.Command.LEFT: "Заходи слева!",
 	Types.Command.RIGHT: "Заходи справа!", Types.Command.BEHIND: "Заходи сзади!", Types.Command.COME: "Ко мне!",
 }
 const HUNT_TEXT: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "Идите по светящимся следам монстра",
-	Types.Role.DEAF: "Идите за немой, в бою командуйте слепой",
-	Types.Role.BLIND: "Идите по голубой стрелке, бейте по команде",
+	Types.Role.MUTE: "Глухая видит следы. Ведите отряд по карте",
+	Types.Role.DEAF: "Ищите светящиеся следы и ведите голосом",
+	Types.Role.BLIND: "Слушайте монстра и кричите, когда он вдохнёт",
 }
-const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 назад   5 стоп   6 за мной"
+const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 назад   5 стоп   6 за мной   7 БЕРЕГИСЬ!"
 const STUN_TEXT: Dictionary[StringName, String] = {
 	&"dance": "Монстр танцует! Бейте!", &"slip": "Поскользнулся! Бейте!",
 	&"ears": "Уши попали! Монстр оглушён", &"scream": "Монстра снесло криком!",
@@ -37,6 +41,7 @@ var _role: Types.Role
 var _font: Font = ThemeDB.fallback_font
 var _speech: String = ""
 var _speech_until: float = 0.0
+var _speaker: Types.Role = Types.Role.DEAF
 var _notice: String = ""
 var _notice_until: float = 0.0
 var _slime: float = 0.0
@@ -63,9 +68,14 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 	EventBus.player_attacked.connect(_on_attack)
 	EventBus.enemy_attack_resolved.connect(_on_enemy_attack)
 	EventBus.command_given.connect(func(command: Types.Command) -> void:
-		_speech = COMMAND_WORDS[command]
-		_speech_until = session.clock + 1.2)
-	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("В слабое место! Урон ×2", 1.4))
+		if command == Types.Command.TRACK:
+			_hear(Types.Role.DEAF, "Следы ведут: %s!" % session.level.place_name(session.last_track).to_lower() if session.last_track != Vector3.INF else "Следов нет", 3.0)
+		else:
+			_hear(Types.Role.DEAF, COMMAND_WORDS[command], 1.2))
+	EventBus.shout_given.connect(func(shout: Types.Shout) -> void:
+		if _role != Types.Role.DEAF:
+			_hear(Types.Role.BLIND, SHOUT_WORDS[shout], 1.8))
+	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("Прямо в трещину! Урон ×2", 1.4))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
 	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
 		notice(STUN_TEXT.get(kind, ""), 1.6))
@@ -88,10 +98,18 @@ func notice(text: String, seconds: float = 3.0) -> void:
 	_notice_until = session.clock + seconds
 
 
-func _on_speech(_speaker: Types.Role, text: String) -> void:
+func _on_speech(speaker: Types.Role, text: String) -> void:
 	if _role != Types.Role.DEAF:
-		_speech = text
-		_speech_until = session.clock + 1.8
+		_hear(speaker, text, 1.8)
+
+
+func _hear(speaker: Types.Role, text: String, seconds: float) -> void:
+	# Крик об атаке важнее обычных реплик: полсекунды его не перебить.
+	if _speaker == Types.Role.BLIND and speaker != Types.Role.BLIND and session.clock < _speech_until - 1.0:
+		return
+	_speaker = speaker
+	_speech = text
+	_speech_until = session.clock + seconds
 
 
 func _on_attack(role: Types.Role, hit: bool) -> void:
@@ -123,7 +141,7 @@ func _explain_hit() -> void:
 	elif _role == Types.Role.BLIND:
 		notice("Удар! Пробел — когда кольцо зелёное", 2.0)
 	else:
-		notice("Удар! Пробел — перед самым ударом", 2.0)
+		notice("Удар! Немая машет лапами — готовьтесь прыгать" if _role == Types.Role.DEAF else "Удар! Слепая кричит — готовьтесь прыгать", 2.0)
 
 
 func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
@@ -200,8 +218,8 @@ func _draw() -> void:
 	_draw_crosshair(middle)
 	_draw_cooldowns()
 	if session.clock < _speech_until:
-		_text(Vector2(middle.x, size.y * 0.7), _speech, 34, Types.ROLE_COLORS[Types.Role.DEAF])
-		_text(Vector2(middle.x, size.y * 0.7 + 26), "глухая", 16, UiKit.DIM)
+		_text(Vector2(middle.x, size.y * 0.7), _speech, 34, Types.ROLE_COLORS[_speaker])
+		_text(Vector2(middle.x, size.y * 0.7 + 26), Types.ROLE_NAMES[_speaker].to_lower(), 16, UiKit.DIM)
 	if session.clock < _notice_until:
 		_text(Vector2(middle.x, size.y * 0.24), _notice, 28, UiKit.INK)
 	var bottom: float = size.y - 18.0
@@ -209,7 +227,9 @@ func _draw() -> void:
 	if _role == Types.Role.MUTE:
 		_text(Vector2(middle.x, bottom - 26), "Жесты:  " + GESTURES, 17, Types.ROLE_COLORS[_role])
 	elif _role == Types.Role.DEAF:
-		_text(Vector2(middle.x, bottom - 26), "Команды слепой:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
+		_text(Vector2(middle.x, bottom - 26), "Голос:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
+	else:
+		_text(Vector2(middle.x, bottom - 26), "Крик:  " + SHOUTS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
 	elif not Lore.nearest(human.player.global_position).is_empty():
@@ -243,7 +263,7 @@ func _draw_darkness(middle: Vector2) -> void:
 	_text(Vector2(middle.x, size.y * 0.30 + 30), "Его удары вдвое больнее", 21, UiKit.INK)
 	var text: String = "Вам темнота не мешает! %s — и свет вернётся" % hits.capitalize().replace(" Попад", " попад")
 	if _role == Types.Role.DEAF:
-		text = "Слабого места не видно. Наводите слепую: %s — и свет вернётся" % hits
+		text = "Трещины не видно. Наводите слепую: %s — и свет вернётся" % hits
 	elif _role == Types.Role.MUTE:
 		text = "Держитесь слепой, отвлекайте монстра: %s слепой — и свет вернётся" % hits
 	_text(Vector2(middle.x, size.y * 0.30 + 58), text, 21, Types.ROLE_COLORS[Types.Role.BLIND].lightened(0.3))

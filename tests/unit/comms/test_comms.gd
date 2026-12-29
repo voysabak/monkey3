@@ -103,8 +103,10 @@ func test_commands_only_deaf() -> void:
 
 
 func test_secret_layers() -> void:
-	check(Types.CAMERA_MASKS[M] & Types.LAYER_TRACKS != 0, "немая видит следы")
-	check(Types.CAMERA_MASKS[D] & Types.LAYER_TRACKS == 0, "глухая не видит следов")
+	check(Types.CAMERA_MASKS[D] & Types.LAYER_TRACKS != 0, "глухая видит следы и вибрации")
+	check(Types.CAMERA_MASKS[M] & Types.LAYER_TRACKS == 0, "немая не видит следов")
 	check(Types.CAMERA_MASKS[D] & Types.LAYER_WEAK_SPOT != 0, "глухая видит слабое место")
 	check(Types.CAMERA_MASKS[M] & Types.LAYER_WEAK_SPOT == 0, "немая не видит слабого места")
-	check_equal(Types.CAMERA_MASKS[B], Types.LAYER_WORLD, "слепая видит только стены")
+	check_equal(Types.CAMERA_MASKS[B], Types.LAYER_WORLD | Types.LAYER_ECHO, "слепая видит стены и силуэты звуков")
+	for role: Types.Role in [M, D]:
+		check(Types.CAMERA_MASKS[role] & Types.LAYER_ECHO == 0, "силуэты звуков видит только слепая")

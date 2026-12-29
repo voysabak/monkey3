@@ -226,7 +226,7 @@ func test_attacks_do_not_repeat() -> void:
 	for index: int in 12:
 		session.match_state.team_health = 9
 		TestWorld.face(session, Types.Role.BLIND, 2.6 if index % 2 == 0 else 6.0)
-		await TestWorld.step(2.5)
+		await TestWorld.step(4.5)
 	var kinds: Dictionary[StringName, bool] = {}
 	for index: int in seen.size():
 		kinds[seen[index]] = true

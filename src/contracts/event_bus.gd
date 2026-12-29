@@ -26,6 +26,9 @@ signal enemy_enraged(enemy_id: int)
 signal track_left(point: Vector3, direction: Vector3, age: float)
 signal lure_thrown(point: Vector3, duration: float)
 signal command_given(command: Types.Command)
+signal shout_given(shout: Types.Shout)
+## Монстр набирает воздух перед атакой. Этот звук слышит только слепая.
+signal enemy_inhaled(enemy_id: int, seconds: float)
 ## Звук, который слепая ощущает как направление. source: роль, «hunter», «lure».
 signal noise_made(source: StringName, point: Vector3, loudness: float)
 ## Глухая-напарница указывает слепой точку вместе с репликой.

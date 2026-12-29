@@ -140,6 +140,20 @@ func room_at(point: Vector3) -> StringName:
 	return &""
 
 
+## Название комнаты или ближайшей к проходу комнаты.
+func place_name(point: Vector3) -> String:
+	var best: StringName = AIRLOCK
+	var best_distance: float = INF
+	for id: StringName in ROOMS:
+		var area := Rect2(ROOMS[id])
+		var spot := Vector2(point.x, point.z) / CELL
+		var distance: float = spot.distance_to(spot.clamp(area.position, area.end))
+		if distance < best_distance:
+			best_distance = distance
+			best = id
+	return ROOM_NAMES[best]
+
+
 func nearest_walkable(point: Vector3) -> Vector3:
 	if is_walkable(point):
 		return Vector3(point.x, 0.0, point.z)
