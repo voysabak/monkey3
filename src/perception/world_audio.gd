@@ -17,6 +17,7 @@ var _loot: AudioStreamPlayer3D
 var _next_growl: float = 0.0
 var _next_cymbal: float = 0.0
 var _next_heart: float = 0.0
+var _next_loot: float = 0.0
 var _was_fighting: bool = false
 var _next_beep: Dictionary[Types.MarkerKind, float] = {}
 
@@ -45,8 +46,13 @@ func _connect_events() -> void:
 		var id: StringName = (&"heavy_hit" if role == Types.Role.BLIND else &"hit") if hit else &"swing"
 		_at_player(id, role))
 	EventBus.player_dodged.connect(func(role: Types.Role) -> void: _at_player(&"dodge", role))
+	EventBus.enemy_inhaled.connect(func(_id: int, _seconds: float) -> void:
+		if _human == Types.Role.BLIND:
+			_play(&"breath", _session.hunter.global_position, 8.0))
 	EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void:
-		_play(WINDUP_SOUNDS.get(_session.hunter.attack_id, &"windup"), _session.hunter.global_position, 6.0))
+		# Момент атаки слышит только слепая.
+		if _human == Types.Role.BLIND:
+			_play(WINDUP_SOUNDS.get(_session.hunter.attack_id, &"windup"), _session.hunter.global_position, 6.0))
 	EventBus.enemy_attack_resolved.connect(func(_id: int, target: Types.Role, avoided: bool) -> void:
 		if target == _session.hunter.target:
 			_play(HIT_SOUNDS.get(_session.hunter.attack_id, &"slam"), _session.hunter.global_position, 5.0)
@@ -66,7 +72,9 @@ func _connect_events() -> void:
 		_play(&"death", _session.hunter.global_position, 8.0))
 	EventBus.enemy_died.connect(func(_id: int, point: Vector3) -> void: _play(&"death", point, 6.0))
 	EventBus.upgrade_applied.connect(func(role: Types.Role) -> void: _at_player(&"upgrade", role))
-	EventBus.bot_spoke.connect(func(role: Types.Role, _text: String) -> void: _at_player(&"chatter", role))
+	EventBus.bot_spoke.connect(func(role: Types.Role, _text: String) -> void: _voice(role))
+	EventBus.shout_given.connect(func(_shout: Types.Shout) -> void: _voice(Types.Role.BLIND))
+	EventBus.command_given.connect(func(_command: Types.Command) -> void: _voice(Types.Role.DEAF))
 	EventBus.note_updated.connect(func(_id: int) -> void: _at_player(&"note", _human))
 	EventBus.echo_pulsed.connect(func(origin: Vector3) -> void:
 		if _human == Types.Role.BLIND:
@@ -96,6 +104,9 @@ func _physics_process(_delta: float) -> void:
 	_toggle(_growl, alive)
 	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
 	_toggle(_loot, _session.has_loot())
+	if _session.has_loot() and _session.clock >= _next_loot:
+		_next_loot = _session.clock + 1.0
+		EventBus.noise_made.emit(&"loot", _session.loot_position, 0.5)
 	if _session.lure.is_active() and _session.clock >= _next_cymbal:
 		_next_cymbal = _session.clock + 0.225
 		_play(&"cymbal", _session.lure.position, 0.0)
@@ -112,6 +123,11 @@ func _track_steps(body: Node3D, velocity: Vector3, id: StringName, volume: float
 		_steps[body] = 0.0
 		_play(id, body.global_position, volume)
 		EventBus.noise_made.emit(source, body.global_position, 1.0)
+
+
+func _voice(role: Types.Role) -> void:
+	_at_player(&"chatter", role)
+	EventBus.noise_made.emit(StringName(str(role)), _session.players[role].global_position, 0.8)
 
 
 func _toggle(player: AudioStreamPlayer3D, on: bool) -> void:

@@ -1,7 +1,12 @@
 class_name BotBrain
 extends Node
 ## Напарник для игры без друзей. Действует через те же request_*, что и человек.
-## Немая ведёт к цели, глухая подсказывает слепой, слепая дерётся.
+## Слепая кричит об атаке, немая передаёт жестом, глухая говорит слепой, куда бить.
+
+## Сколько секунд живёт предупреждение и как хорошо уклоняются с ним и без него.
+const WARNING_SECONDS: float = 5.0
+const DODGE_WARNED: float = 0.8
+const DODGE_SURPRISED: float = 0.15
 
 const RELATIVE_NAMES: Array[String] = ["прямо", "направо", "назад", "налево"]
 
@@ -27,7 +32,12 @@ var _command_until: float = -1.0
 var _swing_ordered_until: float = -1.0
 var _lure_at: float = 0.0
 var _ability_at: float = 0.0
-var _last_track: Vector3 = Vector3.INF
+## Куда вести: сказала глухая, крикнула слепая или услышала сама.
+var _known: Vector3 = Vector3.INF
+var _search: int = 0
+var _warned_until: float = -1.0
+var _track_at: float = 3.0
+var _summoned_until: float = -1.0
 var _note_id: int = 0
 var _note_at: float = 0.0
 var _asked: bool = false
@@ -44,7 +54,8 @@ func setup(new_player: Player, human_role: Types.Role) -> void:
 	EventBus.gesture_shown.connect(_on_gesture)
 	EventBus.phase_changed.connect(_on_phase_changed)
 	EventBus.command_given.connect(_on_command)
-	EventBus.track_left.connect(_on_track)
+	EventBus.shout_given.connect(_on_shout)
+	EventBus.enemy_inhaled.connect(_on_inhale)
 
 
 func _physics_process(_delta: float) -> void:
@@ -69,6 +80,9 @@ func _physics_process(_delta: float) -> void:
 		_travel()
 	if player.role == Types.Role.DEAF:
 		_speak()
+		_call_tracks()
+	elif player.role == Types.Role.MUTE:
+		_listen()
 
 
 func _enemy_near() -> bool:
@@ -212,9 +226,13 @@ func _ordered_side() -> Vector3:
 
 
 func _on_command(command: Types.Command) -> void:
+	if command == Types.Command.TRACK and player.role == Types.Role.MUTE:
+		_known = session.last_track
 	if player.role != Types.Role.BLIND:
 		return
 	match command:
+		Types.Command.TRACK:
+			return
 		Types.Command.ATTACK:
 			_swing_ordered_until = session.clock + 1.5
 		Types.Command.DODGE:
@@ -224,8 +242,51 @@ func _on_command(command: Types.Command) -> void:
 			_command_until = session.clock + 4.0
 
 
-func _on_track(point: Vector3, _direction: Vector3, _age: float) -> void:
-	_last_track = point
+## Вдох слышит только слепая. Она кричит, немая машет, глухая видит — цепочка.
+func _on_inhale(_id: int, _seconds: float) -> void:
+	if player.role != Types.Role.BLIND or not is_inside_tree() \
+			or player.global_position.distance_to(session.hunter.global_position) > Silhouette.HEARING:
+		return
+	await _pause(session.rng.randf_range(0.2, 0.5))
+	session.request_shout(player.role, Types.Shout.DANGER)
+
+
+func _on_shout(shout: Types.Shout) -> void:
+	if player.role != Types.Role.MUTE or not is_inside_tree():
+		return
+	match shout:
+		Types.Shout.DANGER:
+			_warned_until = session.clock + WARNING_SECONDS
+			await _pause(session.rng.randf_range(0.25, 0.5))
+			session.request_gesture(player.role, Types.Gesture.DANGER)
+		Types.Shout.HEAR:
+			if session.hunter != null and session.hunter.is_alive():
+				_known = session.hunter.global_position
+		Types.Shout.COME:
+			_summoned_until = session.clock + 5.0
+		Types.Shout.WHERE:
+			session.request_route_marker(player.role, session.level.nearest_walkable(
+					_agent.waypoint(session.players[Types.Role.BLIND].global_position, objective(), session.clock)))
+
+
+func _pause(seconds: float) -> void:
+	await get_tree().create_timer(seconds, false, true).timeout
+
+
+## Немая слышит монстра рядом и без подсказок.
+func _listen() -> void:
+	var hunter: Hunter = session.hunter
+	if hunter != null and hunter.is_alive() and player.global_position.distance_to(hunter.global_position) < 16.0:
+		_known = hunter.global_position
+
+
+## Глухая видит следы и говорит немой, куда они ведут.
+func _call_tracks() -> void:
+	if human == Types.Role.DEAF or session.clock < _track_at or session.last_track == Vector3.INF \
+			or session.match_state.phase != Types.Phase.HUNT or _enemy_near():
+		return
+	_track_at = session.clock + 5.0
+	session.request_command(player.role, Types.Command.TRACK)
 
 
 func _retreat(from: Vector3) -> void:
@@ -253,8 +314,10 @@ func _travel() -> void:
 func _go_to_loot() -> void:
 	var distance: float = player.global_position.distance_to(session.loot_position)
 	if distance > 1.8:
-		_loot_since = -1.0
 		_walk(session.loot_position)
+	# В толпе соседи толкают: отсчёт сбрасывается, только если отошла совсем.
+	if distance > Session.PICKUP_DISTANCE:
+		_loot_since = -1.0
 		return
 	if _loot_since < 0.0:
 		_loot_since = session.clock
@@ -278,6 +341,9 @@ func _follow(role: Types.Role) -> void:
 
 
 func _lead() -> void:
+	if session.clock < _summoned_until:
+		_walk(session.players[Types.Role.BLIND].global_position)
+		return
 	var goal: Vector3 = objective()
 	var slowest: Player = null
 	var farthest: float = 0.0
@@ -310,14 +376,23 @@ func _lead() -> void:
 			session.request_gesture(player.role, Types.Gesture.FORWARD)
 
 
-## Куда команде идти дальше: по следам монстра, к предмету или к выходу.
+## Куда команде идти дальше: к монстру, к предмету или к выходу.
 func objective() -> Vector3:
 	match session.match_state.phase:
 		Types.Phase.LOOT:
 			return session.loot_position
 		Types.Phase.EVACUATION:
 			return session.level.room_center(LevelInfo.AIRLOCK)
-	return _last_track if _last_track != Vector3.INF else session.level.room_center(LevelInfo.ISOLATOR)
+	if _known != Vector3.INF and player.global_position.distance_to(_known) < 2.5:
+		_known = Vector3.INF
+	if _known != Vector3.INF:
+		return _known
+	# Никто не подсказал: обходит залы по очереди.
+	var rooms: Array[StringName] = [LevelInfo.ISOLATOR, LevelInfo.CANTEEN, LevelInfo.REACTOR, LevelInfo.HUB, LevelInfo.STORAGE, LevelInfo.ARCHIVE]
+	var goal: Vector3 = session.level.room_center(rooms[_search % rooms.size()])
+	if player.global_position.distance_to(goal) < 3.0:
+		_search += 1
+	return goal
 
 
 func _walk(point: Vector3, turn: bool = true) -> void:
@@ -369,7 +444,7 @@ func _guide_attack(blind: Player, hunter: Hunter) -> void:
 			and session.level.is_walkable(point + hunter.weak_direction() * 2.0):
 		var spot: Vector3 = point + hunter.weak_direction() * 2.0
 		EventBus.bot_pointed.emit(spot)
-		_say("Он открыт! Обойди %s!" % {"прямо": "вперёд", "направо": "справа", "налево": "слева", "назад": "сзади"}[relative_name(blind, spot)], 0.9)
+		_say("Трещина! Обойди %s!" % {"прямо": "вперёд", "направо": "справа", "налево": "слева", "назад": "сзади"}[relative_name(blind, spot)], 0.9)
 		return
 	EventBus.bot_pointed.emit(point)
 	var side: String = relative_name(blind, point)
@@ -379,7 +454,7 @@ func _guide_attack(blind: Player, hunter: Hunter) -> void:
 	elif distance > 2.8:
 		_say("Он прямо, %d шага!" % roundi(distance / 0.9), 0.9)
 	elif hunter.is_weak_from(blind.global_position):
-		_say("Слабое место! БЕЙ!", 0.8)
+		_say("Трещина прямо перед тобой! БЕЙ!", 0.8)
 	else:
 		_say("Бей!", 0.9)
 
@@ -395,34 +470,22 @@ static func relative_name(viewer: Player, point: Vector3) -> String:
 	return RELATIVE_NAMES[posmod(roundi(angle / (PI * 0.5)), 4)]
 
 
+## Слепая уклоняется по слуху, остальные — только если до них дошло предупреждение.
 func _on_windup(_id: int, _target: Types.Role, duration: float) -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or not session.hunter.threatens(player.role):
 		return
-	var threatened: bool = session.hunter.threatens(player.role)
-	if player.role == Types.Role.DEAF and session.hunter.threatens(Types.Role.BLIND) and human != Types.Role.DEAF:
-		# На реакцию человека закладывается 0,2 с сверх окна доджа.
-		var window: float = session.stats.get_value(Types.Role.BLIND, &"dodge_window")
-		_say_dodge(duration - window - 0.2)
-	if not threatened:
-		return
-	var chance: float = 0.6
-	if player.role == Types.Role.BLIND and human == Types.Role.DEAF:
-		# За слепую отвечает команда человека: сама она почти не успевает.
-		chance = 0.15
-	if session.rng.randf() < chance:
+	var warned: bool = player.role == Types.Role.BLIND or session.clock < _warned_until
+	if session.rng.randf() < (DODGE_WARNED if warned else DODGE_SURPRISED):
 		var window: float = session.stats.get_value(player.role, &"dodge_window")
 		_dodge_at = session.clock + duration - window * 0.5
 
 
-func _say_dodge(delay: float) -> void:
-	_speak_at = session.clock + delay + 1.0
-	EventBus.bot_spoke.emit(player.role, "Замах! Готовься…")
-	await get_tree().create_timer(delay, false, true).timeout
-	if session.hunter != null and session.hunter.state == Hunter.State.WINDUP:
-		EventBus.bot_spoke.emit(player.role, "ДОДЖ!")
-
-
 func _on_gesture(gesture: Types.Gesture) -> void:
+	if gesture == Types.Gesture.DANGER:
+		if player.role == Types.Role.DEAF and is_inside_tree() \
+				and session.level.has_line(player.global_position, session.players[Types.Role.MUTE].global_position):
+			_warned_until = session.clock + WARNING_SECONDS
+		return
 	if human != Types.Role.MUTE or not is_inside_tree():
 		return
 	var mute: Player = session.players[Types.Role.MUTE]

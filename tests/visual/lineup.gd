@@ -28,6 +28,7 @@ func _ready() -> void:
 	_camera.make_current()
 	await _paws()
 	await _gestures()
+	await _cracks()
 	get_tree().quit()
 
 
@@ -67,6 +68,19 @@ func _gestures() -> void:
 	await get_tree().process_frame
 	await _shot("gestures", Vector3(2.6, 1.3, -5.0), Vector3(2.6, 0.95, 0))
 	await _shot("grip", Vector3(-2.7, 1.0, -1.3), Vector3(-1.5, 0.45, -0.1))
+
+
+## Трещина с каждой стороны, как её видит глухая.
+func _cracks() -> void:
+	var hunter: Hunter = _session.hunter
+	var model: HunterModel = HunterModel.create(hunter)
+	add_child(model)
+	model.position = Vector3(0, 0, 20)
+	for side: Types.Side in Types.Side.values():
+		hunter.weak_side = side
+		var from: Vector3 = {Types.Side.LEFT: Vector3(-2.6, 1.7, -2.6), Types.Side.RIGHT: Vector3(2.6, 1.7, -2.6), Types.Side.BACK: Vector3(0.6, 1.8, 3.6)}[side]
+		await _shot("crack_%d" % side, model.position + from, model.position + Vector3(0, 1.6, 0))
+	model.queue_free()
 
 
 func _shot(title: String, from: Vector3, to: Vector3) -> void:

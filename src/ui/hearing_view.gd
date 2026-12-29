@@ -1,7 +1,7 @@
 class_name HearingView
 extends Control
 ## Слух слепой на экране. Дуга показывает, откуда донёсся звук, но не расстояние и не самого монстра.
-## Кольцо замаха видят слепая (слышит вдох) и глухая (видит движение).
+## Вдох и кольцо замаха — только у неё: зрячие узнают об атаке по цепочке.
 
 const RADIUS: float = 190.0
 const ATTACK_NAMES: Dictionary[StringName, String] = {
@@ -25,6 +25,7 @@ var player: Player
 var _noises: Dictionary[StringName, HeardSound] = {}
 var _pointed: Vector3
 var _pointed_until: float = -1.0
+var _breath_until: float = -1.0
 
 
 func setup(new_session: Session, new_player: Player) -> void:
@@ -37,6 +38,7 @@ func setup(new_session: Session, new_player: Player) -> void:
 		EventBus.bot_pointed.connect(func(point: Vector3) -> void:
 			_pointed = point
 			_pointed_until = session.clock + 2.2)
+		EventBus.enemy_inhaled.connect(func(_id: int, seconds: float) -> void: _breath_until = session.clock + seconds)
 		EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void: _pointed_until = -1.0)
 		EventBus.phase_changed.connect(func(_from: Types.Phase, _to: Types.Phase) -> void: _pointed_until = -1.0)
 
@@ -64,7 +66,8 @@ func _draw() -> void:
 	if player.role == Types.Role.BLIND:
 		_draw_noises()
 		_draw_pointer()
-	_draw_windup()
+		_draw_breath()
+		_draw_windup()
 
 
 ## Угол на экране: вверх — вперёд, вправо — справа, вниз — сзади.
@@ -82,6 +85,8 @@ func _draw_noises() -> void:
 		var color: Color = UiKit.COMBAT
 		if source == &"lure":
 			color = Color(1.0, 0.85, 0.3)
+		elif source == &"loot":
+			color = Color(1.0, 0.8, 0.25)
 		elif source != &"hunter":
 			color = Types.ROLE_COLORS[int(String(source)) as Types.Role]
 		var angle: float = screen_angle(noise.point)
@@ -102,14 +107,34 @@ func _draw_pointer() -> void:
 			Types.ROLE_COLORS[Types.Role.DEAF])
 
 
-func _draw_windup() -> void:
+## Вдох: монстр вот-вот ударит, а знает об этом только слепая.
+func _draw_breath() -> void:
 	var hunter: Hunter = session.hunter
-	if hunter == null or hunter.state != Hunter.State.WINDUP or not hunter.threatens(Types.Role.BLIND) \
-			or player.role == Types.Role.MUTE:
+	var left: float = _breath_until - session.clock
+	if left <= 0.0 or hunter == null or hunter.state != Hunter.State.CHASE \
+			or player.global_position.distance_to(hunter.global_position) > HEARING[&"hunter"]:
 		return
 	var center: Vector2 = size * 0.5
-	if player.role == Types.Role.DEAF and not player.can_see(hunter.global_position, 25.0, 60.0):
+	var angle: float = screen_angle(hunter.global_position)
+	for index: int in 4:
+		# Волны сходятся к монстру: он втягивает воздух.
+		var part: float = fposmod(index * 0.25 + left * 0.9, 1.0)
+		draw_arc(center, 120.0 + part * 90.0, angle - 0.4, angle + 0.4, 20, Color(1.0, 0.6, 0.2, 0.75 * (1.0 - part)), 5.0, true)
+	_label(center + Vector2(0, -230), "ВДЫХАЕТ! Кричи — 1", Color(1.0, 0.7, 0.3))
+
+
+func _label(point: Vector2, text: String, color: Color) -> void:
+	var font: Font = ThemeDB.fallback_font
+	point.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x * 0.5
+	draw_string_outline(font, point, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(0, 0, 0, 0.8))
+	draw_string(font, point, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, color)
+
+
+func _draw_windup() -> void:
+	var hunter: Hunter = session.hunter
+	if hunter == null or hunter.state != Hunter.State.WINDUP or not hunter.threatens(Types.Role.BLIND):
 		return
+	var center: Vector2 = size * 0.5
 	var left: float = hunter.windup_left()
 	var window: float = session.stats.get_value(Types.Role.BLIND, &"dodge_window")
 	var open: bool = left <= window
@@ -117,15 +142,5 @@ func _draw_windup() -> void:
 	var inner: float = 62.0
 	draw_arc(center, inner, 0, TAU, 48, Color(1, 1, 1, 0.35), 3.0, true)
 	draw_arc(center, inner + maxf(0.0, left - window) * 130.0, 0, TAU, 64, color, 14.0 if open else 7.0, true)
-	var text: String = "ЖДИ"
-	if open:
-		text = "ПРОБЕЛ!" if player.role == Types.Role.BLIND else "ЖМИ 2"
-	var title: String = ATTACK_NAMES.get(hunter.attack_id, "")
-	var font: Font = ThemeDB.fallback_font
-	if title != "":
-		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		draw_string_outline(font, center + Vector2(-title_width * 0.5, -150), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(0, 0, 0, 0.8))
-		draw_string(font, center + Vector2(-title_width * 0.5, -150), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UiKit.COMBAT)
-	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	draw_string_outline(font, center + Vector2(-width * 0.5, 34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(0, 0, 0, 0.8))
-	draw_string(font, center + Vector2(-width * 0.5, 34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, color)
+	_label(center + Vector2(0, -150), ATTACK_NAMES.get(hunter.attack_id, "") as String, UiKit.COMBAT)
+	_label(center + Vector2(0, 34), "ПРОБЕЛ!" if open else "ЖДИ", color)

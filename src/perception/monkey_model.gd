@@ -16,6 +16,8 @@ var _blink_at: float = 2.0
 var _time: float = 0.0
 var _walk: float = 0.0
 var _swing: float = 0.0
+## Лампочка на антенне немой: при жесте «Берегись!» мигает красным.
+var _lamp: MeshInstance3D
 
 
 static func create(player: Player) -> MonkeyModel:
@@ -59,7 +61,8 @@ func _build() -> void:
 			pack.material_override = Surfaces.of("painted", 0.8, color)
 			Shapes.box(_body, Vector3(0.3, 0.14, 0.06), Vector3(0, 0.84, 0.43), color.darkened(0.5))
 			Shapes.cylinder(_body, 0.01, 0.75, Vector3(0.13, 1.45, 0.34), Color(0.3, 0.3, 0.32))
-			Shapes.glow(Shapes.ball(_body, Vector3.ONE * 0.05, Vector3(0.13, 1.84, 0.34), color), color, 5.0)
+			_lamp = Shapes.ball(_body, Vector3.ONE * 0.05, Vector3(0.13, 1.84, 0.34), color)
+			Shapes.glow(_lamp, color, 5.0)
 		Types.Role.DEAF:
 			for side: float in [-1.0, 1.0]:
 				var cup: MeshInstance3D = Shapes.cylinder(head, 0.13, 0.09, Vector3(side * 0.37, 0.19, 0.02), color)
@@ -153,6 +156,11 @@ func _process(delta: float) -> void:
 	_pose_knock(delta)
 	Paws.pose_to(_arms[0], &"open")
 	Paws.pose_to(_arms[1], &"grip" if _player.role == Types.Role.BLIND or _swing > 0.0 else &"open")
+	var alarm: bool = _player.session.clock < _player.gesture_until and _player.gesture == Types.Gesture.DANGER
+	if _lamp != null:
+		var blink: bool = alarm and fmod(_time, 0.2) < 0.12
+		_lamp.scale = Vector3.ONE * (0.2 if blink else 0.05)
+		(_lamp.material_override as StandardMaterial3D).emission = Color(1, 0.05, 0.02) if alarm else Types.ROLE_COLORS[_player.role]
 	if _player.session.clock < _player.gesture_until:
 		_pose_gesture()
 
@@ -194,5 +202,11 @@ func _pose_gesture() -> void:
 		Types.Gesture.STOP:
 			_arms[0].rotation = Vector3(2.3, 0, 0.45)
 			_arms[1].rotation = Vector3(2.3, 0, -0.45)
+		Types.Gesture.DANGER:
+			# Прыгает и машет обеими лапами над головой.
+			var wave: float = sin(_time * 22.0) * 0.55
+			_arms[0].rotation = Vector3(2.8, 0, 0.5 + wave)
+			_arms[1].rotation = Vector3(2.8, 0, -0.5 + wave)
+			_body.position.y = absf(sin(_time * 11.0)) * 0.22
 		Types.Gesture.FOLLOW:
 			_arms[1].rotation = Vector3(2.4 + beat * 0.7, 0, 0.2)

@@ -223,10 +223,10 @@ func test_attacks_do_not_repeat() -> void:
 	EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void:
 		if hunter.combo_index == 0:
 			seen.append(hunter.attack_id))
-	for index: int in 12:
+	for index: int in 14:
 		session.match_state.team_health = 9
 		TestWorld.face(session, Types.Role.BLIND, 2.6 if index % 2 == 0 else 6.0)
-		await TestWorld.step(2.5)
+		await TestWorld.step(4.5)
 	var kinds: Dictionary[StringName, bool] = {}
 	for index: int in seen.size():
 		kinds[seen[index]] = true

@@ -6,6 +6,8 @@ extends Resource
 @export var max_health: int
 @export var attack_damage: int
 @export var windup_duration: float
+## За сколько секунд до замаха слепая слышит вдох (Q-06).
+@export var tell_seconds: float
 @export var attack_pause: float
 @export var patrol_speed: float
 @export var chase_speed: float
@@ -27,7 +29,7 @@ extends Resource
 @export var rage_attack_pause: float
 @export var rage_speed: float
 @export var specials: Array[EnemyAttack] = []
-## Рёв при смене фазы: раскидывает всех вокруг, здоровья не снимает.
+## Рёв при смене фазы: раскидывает и ранит всех, кто его слышит.
 @export var roar: EnemyAttack
 ## Ниже этой доли здоровья начинается вторая фаза.
 @export var phase_two_health: float

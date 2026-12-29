@@ -17,7 +17,8 @@ var _small_arms: Array[Node3D] = []
 var _twitch: Vector3 = Vector3.ZERO
 var _next_twitch: float = 0.0
 var _time: float = 0.0
-var _weak: Node3D = Node3D.new()
+## Трещины по сторонам; видна одна и только глухой.
+var _cracks: Dictionary[Types.Side, Node3D] = {}
 var _glow: OmniLight3D = OmniLight3D.new()
 var _walk: float = 0.0
 var _flinch: float = 0.0
@@ -30,7 +31,7 @@ static func create(hunter: Hunter) -> HunterModel:
 	model._hunter = hunter
 	model._build()
 	Shapes.set_layer(model, Types.LAYER_ACTORS)
-	model._build_weak_spot()
+	model._build_cracks()
 	EventBus.enemy_damaged.connect(model._on_damaged)
 	EventBus.enemy_attack_resolved.connect(model._on_attack)
 	return model
@@ -114,7 +115,8 @@ func _build_remains(hide: StandardMaterial3D) -> void:
 		var strip: MeshInstance3D = Shapes.box(_body, Vector3(0.15, 0.4 + (index * 7 % 5) * 0.08, 0.012), Vector3(sin(angle) * 0.31, 0.92 - (index * 7 % 5) * 0.035, 0.12 + cos(angle) * 0.26), Color.WHITE)
 		strip.material_override = cloth
 		strip.rotation = Vector3(-0.12, angle, sin(index * 2.0) * 0.12)
-	for index: int in 5:
+	# Только на плече: рёбра открыты, там бывает трещина.
+	for index: int in 2:
 		var scrap: MeshInstance3D = Shapes.box(_body, Vector3(0.2, 0.42 - index * 0.04, 0.012), Vector3(-0.5 + index * 0.05, 1.9 - index * 0.12, -0.19 + index * 0.015), Color.WHITE)
 		scrap.material_override = cloth
 		scrap.rotation = Vector3(0.25, 0.7 - index * 0.12, 0.35)
@@ -147,31 +149,74 @@ func _tooth(parent: Node3D, point: Vector3, size: float, turn: float) -> void:
 	(tooth.material_override as StandardMaterial3D).roughness = 0.25
 
 
-## Пульсирующая рана на открытом боку. Рисуется поверх тела, но только для глухой.
-func _build_weak_spot() -> void:
-	_root.add_child(_weak)
-	for size: float in [0.62, 0.34]:
-		var part: MeshInstance3D = Shapes.ball(_weak, Vector3.ONE * size, Vector3.ZERO, Color(0.2, 1.0, 1.0))
-		var material: StandardMaterial3D = part.material_override
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.no_depth_test = true
-		material.albedo_color = Color(0.1, 0.95, 1.0, 0.4) if size > 0.5 else Color(0.9, 1.0, 1.0, 0.95)
-	Shapes.set_layer(_weak, Types.LAYER_WEAK_SPOT)
+## Трещины на рёбрах и спине. Не светятся и не мигают: глухая должна их разглядеть.
+func _build_cracks() -> void:
+	var skin: TriangleMesh = (load("res://assets/models/hunter_body.res") as Mesh).generate_triangle_mesh()
+	for side: Types.Side in Types.Side.values():
+		var crack := Node3D.new()
+		_body.add_child(crack)
+		_cracks[side] = crack
+		# Точки: вбок и вверх. Главный разлом и три ответвления.
+		for line: Array in [
+				[Vector2(0.02, 0.36), Vector2(-0.05, 0.25), Vector2(0.06, 0.17), Vector2(-0.02, 0.06), Vector2(0.08, -0.04), Vector2(-0.01, -0.15), Vector2(0.05, -0.28)],
+				[Vector2(0.06, 0.17), Vector2(0.14, 0.2), Vector2(0.17, 0.3)],
+				[Vector2(-0.02, 0.06), Vector2(-0.12, 0.03), Vector2(-0.16, -0.07), Vector2(-0.23, -0.09)],
+				[Vector2(0.08, -0.04), Vector2(0.17, -0.07), Vector2(0.21, -0.17)]]:
+			_crack_line(crack, skin, side, line, 0.034, 0.0, Color(0.02, 0.0, 0.0))
+			_crack_line(crack, skin, side, line, 0.012, 0.006, Color(0.36, 0.06, 0.04))
+	for side: Types.Side in _cracks:
+		Shapes.set_layer(_cracks[side], Types.LAYER_WEAK_SPOT)
 
 
-func _update_weak_spot() -> void:
-	# Рана рисуется поверх тела, поэтому за стеной её надо прятать самим.
-	_weak.visible = _hunter.is_alive() and _hunter.is_seen_by(Types.Role.DEAF) and not _hunter._session.is_dark()
-	var spots: Dictionary[Types.Side, Vector3] = {
-		Types.Side.LEFT: Vector3(-0.95, 1.4, 0), Types.Side.RIGHT: Vector3(0.95, 1.4, 0), Types.Side.BACK: Vector3(0, 1.5, 0.95),
-	}
-	_weak.position = spots[_hunter.weak_side]
-	_weak.scale = Vector3.ONE * (1.0 + 0.2 * sin(Time.get_ticks_msec() * 0.009))
+## Кладёт ломаную на поверхность туши, сужая её к концам.
+func _crack_line(parent: Node3D, skin: TriangleMesh, side: Types.Side, line: Array, width: float, lift: float, color: Color) -> void:
+	var from: Vector3 = {Types.Side.LEFT: Vector3(-1.4, 1.5, -0.75), Types.Side.RIGHT: Vector3(1.4, 1.5, -0.75), Types.Side.BACK: Vector3(0.2, 1.5, 1.6)}[side]
+	var aim: Vector3 = {Types.Side.LEFT: Vector3(0, 1.5, 0.05), Types.Side.RIGHT: Vector3(0, 1.5, 0.05), Types.Side.BACK: Vector3(0.2, 1.5, 0)}[side]
+	var inward: Vector3 = (aim - from).normalized()
+	var across: Vector3 = inward.cross(Vector3.UP)
+	# Спина лохматая: трещина лежит поверх меха.
+	var height: float = (0.1 if side == Types.Side.BACK else 0.012) + lift
+	var points: Array[Vector3] = []
+	var normals: Array[Vector3] = []
+	for index: int in line.size() * 3 - 2:
+		var step: int = mini(floori(index / 3.0), line.size() - 2)
+		var spot: Vector2 = (line[step] as Vector2).lerp(line[step + 1] as Vector2, index / 3.0 - step)
+		var hit: Dictionary = skin.intersect_ray(from + across * spot.x + Vector3.UP * spot.y, inward)
+		if hit.is_empty():
+			continue
+		var normal: Vector3 = hit["normal"]
+		if normal.dot(inward) > 0.0:
+			normal = -normal
+		points.append((hit["position"] as Vector3) + normal * height)
+		normals.append(normal)
+	if points.size() < 2:
+		return
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for index: int in points.size():
+		var along: Vector3 = points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+		var half: Vector3 = along.cross(normals[index]).normalized() * width * (1.0 - 0.8 * absf(index * 2.0 / (points.size() - 1) - 1.0))
+		for sign_of: float in [-1.0, 1.0]:
+			tool.set_normal(normals[index])
+			tool.add_vertex(points[index] + half * sign_of)
+	var part := MeshInstance3D.new()
+	part.mesh = tool.commit()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	part.material_override = material
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(part)
+
+
+func _update_cracks() -> void:
+	for side: Types.Side in _cracks:
+		_cracks[side].visible = _hunter.is_alive() and side == _hunter.weak_side and not _hunter._session.is_dark()
 
 
 func _process(delta: float) -> void:
-	_update_weak_spot()
+	_update_cracks()
 	_flinch = maxf(0.0, _flinch - delta * 4.0)
 	_slam = maxf(0.0, _slam - delta * (3.2 if _hunter.attack_id == &"swipe" else 2.0))
 	if not _hunter.is_alive():
@@ -185,7 +230,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	var speed: float = _hunter.velocity.length()
 	_walk += speed * delta * 1.7
-	var rage: float = _hunter.windup_progress
+	# Зрячим замах заметен лишь в последний миг: раньше его слышит только слепая.
+	var rage: float = smoothstep(0.45, 1.0, _hunter.windup_progress)
 	var attack: StringName = _hunter.attack_id if rage > 0.0 else &""
 	var stride: float = clampf(speed / 4.0, 0.0, 1.0)
 	var breath: float = sin(_time * 2.3)

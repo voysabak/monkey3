@@ -11,11 +11,16 @@ signal use_requested
 const GESTURE_KEYS: Dictionary[Key, Types.Gesture] = {
 	KEY_1: Types.Gesture.FORWARD, KEY_2: Types.Gesture.LEFT, KEY_3: Types.Gesture.RIGHT,
 	KEY_4: Types.Gesture.BACK, KEY_5: Types.Gesture.STOP, KEY_6: Types.Gesture.FOLLOW,
+	KEY_7: Types.Gesture.DANGER,
 }
 
 const COMMAND_KEYS: Dictionary[Key, Types.Command] = {
 	KEY_1: Types.Command.ATTACK, KEY_2: Types.Command.DODGE, KEY_3: Types.Command.LEFT,
 	KEY_4: Types.Command.RIGHT, KEY_5: Types.Command.BEHIND, KEY_6: Types.Command.COME,
+	KEY_7: Types.Command.TRACK,
+}
+const SHOUT_KEYS: Dictionary[Key, Types.Shout] = {
+	KEY_1: Types.Shout.DANGER, KEY_2: Types.Shout.HEAR, KEY_3: Types.Shout.COME, KEY_4: Types.Shout.WHERE,
 }
 
 var player: Player
@@ -115,6 +120,8 @@ func _key(key: Key) -> void:
 		player.session.request_gesture(player.role, GESTURE_KEYS[key])
 	elif player.role == Types.Role.DEAF and COMMAND_KEYS.has(key):
 		player.session.request_command(player.role, COMMAND_KEYS[key])
+	elif player.role == Types.Role.BLIND and SHOUT_KEYS.has(key):
+		player.session.request_shout(player.role, SHOUT_KEYS[key])
 
 
 func _right_click() -> void:

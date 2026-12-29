@@ -60,6 +60,9 @@ func _process(delta: float) -> void:
 					if index == 1:
 						spot = Vector3(0.16, -0.08 + beat, -0.45)
 						turn = Vector3(1.9, 0, 0)
+				Types.Gesture.DANGER:
+					spot = Vector3(side * 0.24 + beat * 3.0, 0.06, -0.5)
+					turn = Vector3(1.5, 0, 0)
 				Types.Gesture.STOP:
 					spot = Vector3(side * 0.14, -0.08, -0.5)
 					turn = Vector3(1.5, 0, 0)

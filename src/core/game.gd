@@ -40,14 +40,23 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	for player: Player in session.players.values():
 		if player.role == role:
 			continue
-		player.add_child(MonkeyModel.create(player))
+		var model: MonkeyModel = MonkeyModel.create(player)
+		player.add_child(model)
+		if role == Types.Role.BLIND:
+			Silhouette.attach(session, model, StringName(str(player.role)), Types.ROLE_COLORS[player.role])
 		player.yields = role != Types.Role.NONE
 		var bot := BotBrain.new()
 		session.add_child(bot)
 		bot.setup(player, role)
 		bots.append(bot)
-	session.add_child(LootModel.create(session))
-	session.add_child(LureModel.create(session))
+	var loot: LootModel = LootModel.create(session)
+	var toy: LureModel = LureModel.create(session)
+	session.add_child(loot)
+	session.add_child(toy)
+	if role == Types.Role.BLIND:
+		Silhouette.attach(session, loot, &"loot", Color(1.0, 0.8, 0.25))
+		Silhouette.attach(session, toy, &"lure", Color(1.0, 0.85, 0.3))
+	session.add_child(Vibrations.create(session))
 	session.add_child(TrackTrail.create(session))
 	session.add_child(AttackEffects.create(session))
 	session.add_child(AbilityEffects.create(session))
@@ -196,7 +205,10 @@ func _process(delta: float) -> void:
 	_update_dread(delta)
 	if session.hunter != null and session.hunter != _shown_hunter:
 		_shown_hunter = session.hunter
-		_shown_hunter.add_child(HunterModel.create(_shown_hunter))
+		var model: HunterModel = HunterModel.create(_shown_hunter)
+		_shown_hunter.add_child(model)
+		if human_role == Types.Role.BLIND:
+			Silhouette.attach(session, model, &"hunter", Color(1.0, 0.22, 0.12))
 
 
 func _exit_tree() -> void:
