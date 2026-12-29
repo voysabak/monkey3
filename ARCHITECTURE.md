@@ -218,6 +218,10 @@ flowchart LR
 - `TrapService` — рычаги, задержка, перезарядка; места в `LevelInfo.TRAPS`, числа в `data/traps/`. Коробки — `LevelInfo.BOXES`, состояние `Climber.Place.BOX`.
 - `Climber.is_safe` — не видно и не достать; `exposed` — монстр видел, как она пряталась.
 
+## Броня босса
+- `Hunter.armored`, `is_open()`, `rob()`; числа `armor_factor`, `crack_seconds`, `crack_hits`. Урон мимо трещины идёт через `receive_hit`, в трещину — сразу в `_wound`.
+- `tests/balance/team.gd` сравнивает бой втроём и без каждой роли.
+
 ## Графика
 - `Surfaces` — материалы с текстурами из `assets/textures`, мех и загрузка моделей. Для слепой текстуры отключены: рельеф портит контуры эха.
 - `Dressing` — обстановка без столкновений. Она лежит на слое, которого слепая не видит; исключение — рамы дверей.
