@@ -42,8 +42,11 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		if _player.role != Types.Role.BLIND:
 			_eye(head, side)
-		var letter: String = "l" if side < 0.0 else "r"
-		_arms.append(_limb(Vector3(side * 0.28, 1.08, 0.02), "monkey_arm_" + letter))
+		var arm := Node3D.new()
+		arm.position = Vector3(side * 0.28, 1.08, 0.02)
+		_body.add_child(arm)
+		Paws.attach(arm, "monkey_arm", side, 0.042, 0.6, 0.3)
+		_arms.append(arm)
 		_legs.append(_limb(Vector3(side * 0.13, 0.5, 0.02), "monkey_leg"))
 	_ring(_body, 0.15, 0.2, Vector3(0, 1.17, 0), color)
 	match _player.role:
@@ -76,8 +79,8 @@ func _build() -> void:
 			for side: float in [-1.0, 1.0]:
 				var tail: MeshInstance3D = Shapes.box(head, Vector3(0.07, 0.3, 0.02), Vector3(side * 0.06, 0.06, 0.32), color.darkened(0.15))
 				tail.rotation = Vector3(-0.2, 0, side * 0.25)
-			var bat: MeshInstance3D = Shapes.cylinder(_arms[1], 0.065, 0.95, Vector3(0.02, -0.6, -0.4), Color.WHITE)
-			(bat.mesh as CylinderMesh).bottom_radius = 0.028
+			var bat: MeshInstance3D = Shapes.cylinder(_arms[1], 0.065, 0.95, Paws.grip_point("monkey_arm", 1.0) + Vector3(0, 0, -0.36), Color.WHITE)
+			(bat.mesh as CylinderMesh).bottom_radius = 0.026
 			bat.rotation.x = -PI * 0.5
 			bat.material_override = Surfaces.of("crate", 0.7, Color(0.8, 0.55, 0.35))
 
@@ -148,6 +151,8 @@ func _process(delta: float) -> void:
 	elif _player.role == Types.Role.BLIND and stride < 0.1:
 		_arms[1].rotation.x = 0.5
 	_pose_knock(delta)
+	Paws.pose_to(_arms[0], &"open")
+	Paws.pose_to(_arms[1], &"grip" if _player.role == Types.Role.BLIND or _swing > 0.0 else &"open")
 	if _player.session.clock < _player.gesture_until:
 		_pose_gesture()
 
@@ -176,13 +181,16 @@ func _pose_gesture() -> void:
 	match _player.gesture:
 		Types.Gesture.FORWARD:
 			_arms[1].rotation = Vector3(1.55 + beat * 0.2, 0, 0)
+			Paws.pose_to(_arms[1], &"point")
 		Types.Gesture.BACK:
 			_arms[0].rotation = Vector3(-1.2 + beat * 0.2, 0, -0.3)
 			_arms[1].rotation = Vector3(-1.2 + beat * 0.2, 0, 0.3)
 		Types.Gesture.LEFT:
 			_arms[0].rotation = Vector3(0, 0, -1.6 + beat * 0.15)
+			Paws.pose_to(_arms[0], &"point")
 		Types.Gesture.RIGHT:
 			_arms[1].rotation = Vector3(0, 0, 1.6 + beat * 0.15)
+			Paws.pose_to(_arms[1], &"point")
 		Types.Gesture.STOP:
 			_arms[0].rotation = Vector3(2.3, 0, 0.45)
 			_arms[1].rotation = Vector3(2.3, 0, -0.45)

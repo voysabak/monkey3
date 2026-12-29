@@ -1,0 +1,77 @@
+extends Node3D
+## Модели вблизи на сером фоне, без матча вокруг. Аргументы: --out=папка
+
+var _out: String = ""
+var _camera := Camera3D.new()
+var _session: Session
+
+
+func _ready() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			_out = argument.trim_prefix("--out=")
+	var world := WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = Color(0.25, 0.28, 0.32)
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color = Color.WHITE
+	world.environment.ambient_light_energy = 0.5
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.8, 0.7, 0)
+	sun.light_energy = 1.4
+	sun.shadow_enabled = true
+	add_child(sun)
+	add_child(_camera)
+	_camera.fov = 50.0
+	_camera.make_current()
+	await _paws()
+	await _gestures()
+	get_tree().quit()
+
+
+func _paws() -> void:
+	var stand := Node3D.new()
+	add_child(stand)
+	for index: int in Paws.POSES.size():
+		for side: float in [-1.0, 1.0]:
+			var hand := Node3D.new()
+			stand.add_child(hand)
+			hand.position = Vector3((index - 1) * 0.62 + side * 0.13, 0, 0)
+			Paws.attach(hand, "view_arm", side, 0.02, 0.55, 0.22)
+			Paws.pose_to(hand, Paws.POSES[index])
+	await _shot("paws_top", Vector3(0, 0.75, 0.55), Vector3(0, 0, -0.03))
+	await _shot("paws_front", Vector3(0, 0.12, -1.0), Vector3(0, 0, 0))
+	stand.queue_free()
+
+
+func _gestures() -> void:
+	_session = TestWorld.create()
+	_session.process_mode = Node.PROCESS_MODE_DISABLED
+	_session.visible = false
+	var mute: Player = _session.players[Types.Role.MUTE]
+	for index: int in Types.Gesture.size():
+		mute.gesture = index as Types.Gesture
+		mute.gesture_until = 100.0
+		var model: MonkeyModel = MonkeyModel.create(mute)
+		add_child(model)
+		model.position = Vector3(index * 1.3, 0, 0)
+		# Обезьяна одна на все копии: каждая застывает в своём жесте.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		model.process_mode = Node.PROCESS_MODE_DISABLED
+	var blind: MonkeyModel = MonkeyModel.create(_session.players[Types.Role.BLIND])
+	add_child(blind)
+	blind.position = Vector3(-1.5, 0, 0)
+	await get_tree().process_frame
+	await _shot("gestures", Vector3(2.6, 1.3, -5.0), Vector3(2.6, 0.95, 0))
+	await _shot("grip", Vector3(-2.7, 1.0, -1.3), Vector3(-1.5, 0.45, -0.1))
+
+
+func _shot(title: String, from: Vector3, to: Vector3) -> void:
+	_camera.look_at_from_position(from, to)
+	for index: int in 6:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/l-%s.jpg" % [_out, title], 0.9)
