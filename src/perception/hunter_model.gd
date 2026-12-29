@@ -3,6 +3,8 @@ extends Node3D
 ## Охотник: сутулая туша с длинными руками, лишними глазами и слишком широкой улыбкой.
 
 var _hunter: Hunter
+## Торчит из заднего кармана, пока не украли.
+var _banana: Node3D = Node3D.new()
 var _root: Node3D = Node3D.new()
 var _body: Node3D = Node3D.new()
 var _lean: Vector3 = Vector3.ZERO
@@ -33,8 +35,14 @@ static func create(hunter: Hunter) -> HunterModel:
 	Shapes.set_layer(model, Types.LAYER_ACTORS)
 	model._build_cracks()
 	EventBus.enemy_damaged.connect(model._on_damaged)
+	EventBus.monster_robbed.connect(model._on_robbed)
 	EventBus.enemy_attack_resolved.connect(model._on_attack)
 	return model
+
+
+func _on_robbed(id: int, _what: StringName) -> void:
+	if id == _hunter.id:
+		_banana.visible = false
 
 
 func _on_damaged(id: int, _by: Types.Role, _amount: int) -> void:
@@ -88,6 +96,9 @@ func _build() -> void:
 		_body.add_child(leg)
 		Surfaces.model(leg, "hunter_leg", hide)
 		_legs.append(leg)
+	_banana.position = Vector3(0.2, 1.15, 0.5)
+	_body.add_child(_banana)
+	Furniture.banana(_banana, Vector3.ZERO, 0.75, 0.4)
 	_glow.position = Vector3(0, 2.2, -1.1)
 	_glow.omni_range = 5.0
 	_glow.light_color = Color(1.0, 0.25, 0.08)

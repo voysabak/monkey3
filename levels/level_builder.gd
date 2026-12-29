@@ -26,7 +26,79 @@ static func build(level: LevelInfo) -> Node3D:
 	_walls(root, level)
 	_props(root)
 	Dressing.build(root, level)
+	_climb_marks(root, level)
+	for index: int in LevelInfo.VENTS.size():
+		_vent(root, index)
 	return root
+
+
+## Жёлтые отпечатки лап на полу: здесь немая может залезть.
+static func _climb_marks(root: Node3D, level: LevelInfo) -> void:
+	for cell: Vector2i in LevelInfo.PERCHES:
+		for side: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+			if level.is_cell_walkable(cell + side):
+				_paw_print(root, LevelInfo.to_world(cell) + Vector3(side.x, 0, side.y) * 1.35, Vector3(-side.x, 0, -side.y))
+				break
+
+
+static func _paw_print(root: Node3D, point: Vector3, toward: Vector3) -> void:
+	var holder := Node3D.new()
+	holder.position = point + Vector3.UP * 0.012
+	holder.rotation.y = atan2(-toward.x, -toward.z)
+	root.add_child(holder)
+	for side: float in [-1.0, 1.0]:
+		var spots: Array[Vector3] = [Vector3(0, 0.2, 0.05)]
+		for toe: int in 4:
+			spots.append(Vector3((toe - 1.5) * 0.06, 0.07, -0.1 - (0.03 if toe in [1, 2] else 0.0)))
+		for spot: Vector3 in spots:
+			var mark: MeshInstance3D = Shapes.ball(holder, Vector3(spot.y, 0.012, spot.y), Vector3(side * 0.19 + spot.x, 0, spot.z - side * 0.12), Types.ROLE_COLORS[Types.Role.MUTE])
+			Shapes.glow(mark, Types.ROLE_COLORS[Types.Role.MUTE], 1.2)
+			mark.layers = Types.LAYER_ACTORS
+
+
+## Жестяная труба над потолком с двумя открытыми люками.
+static func _vent(root: Node3D, index: int) -> void:
+	var length: float = LevelInfo.vent_length(index)
+	var holder := Node3D.new()
+	holder.position = LevelInfo.vent_point(index, length * 0.5)
+	var along: Vector3 = LevelInfo.vent_direction(index)
+	holder.rotation.y = atan2(-along.x, -along.z)
+	root.add_child(holder)
+	var tin: Material = Surfaces.of("plate", 1.0, Color(0.6, 0.63, 0.66))
+	for side: float in [-1.0, 1.0]:
+		Dressing.piece(holder, Vector3(0.08, 1.4, length + 1.6), Vector3(side * 0.75, 0.65, 0), tin)
+		Dressing.piece(holder, Vector3(1.5, 0.08, length + 1.6), Vector3(0, 0.65 + side * 0.7, 0), tin)
+		Dressing.piece(holder, Vector3(1.5, 1.4, 0.08), Vector3(0, 0.65, side * (length * 0.5 + 0.8)), tin)
+	var ribs: int = roundi(length / 2.0)
+	for rib: int in ribs:
+		var z: float = (float(rib) / (ribs - 1) - 0.5) * length
+		for side: float in [-1.0, 1.0]:
+			Dressing.piece(holder, Vector3(0.06, 1.3, 0.12), Vector3(side * 0.7, 0.65, z), Surfaces.of("rust", 1.0))
+		if rib % 4 == 1:
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(0, 1.15, z)
+			lamp.light_color = Types.ROLE_COLORS[Types.Role.MUTE].lerp(Color.WHITE, 0.4)
+			lamp.light_energy = 0.8
+			lamp.omni_range = 4.5
+			holder.add_child(lamp)
+			Shapes.glow(Shapes.box(holder, Vector3(0.3, 0.03, 0.1), Vector3(0, 1.3, z), Color.WHITE), lamp.light_color, 4.0)
+	Furniture.banana(holder, Vector3(0.45, 0.05, length * 0.18), 0.45, 0.8)
+	for cell: Vector2i in LevelInfo.VENTS[index]:
+		var hatch := Node3D.new()
+		hatch.position = LevelInfo.to_world(cell) + Vector3.UP * (WALL_HEIGHT - 0.03)
+		root.add_child(hatch)
+		Dressing.piece(hatch, Vector3(1.3, 0.06, 1.3), Vector3.ZERO, Surfaces.of("rust", 1.0))
+		Dressing.piece(hatch, Vector3(1.1, 0.07, 1.1), Vector3.DOWN * 0.01, Furniture.paint(Color(0.01, 0.01, 0.01), 1.0))
+		# Решётка висит на одной петле.
+		var grille := Node3D.new()
+		grille.position = Vector3(-0.6, -0.05, 0)
+		grille.rotation.z = -1.25
+		hatch.add_child(grille)
+		for bar: int in 7:
+			Dressing.piece(grille, Vector3(1.1, 0.03, 0.05), Vector3(0.55, 0, (bar - 3) * 0.17), tin)
+		for bar: float in [0.03, 1.07]:
+			Dressing.piece(grille, Vector3(0.06, 0.04, 1.1), Vector3(bar, 0, 0), tin)
+		_paw_print(root, LevelInfo.to_world(cell), along)
 
 
 static func _body(root: Node3D) -> StaticBody3D:

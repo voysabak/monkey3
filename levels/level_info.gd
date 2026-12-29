@@ -82,6 +82,18 @@ const FURNITURE: Dictionary[Vector2i, StringName] = {
 	Vector2i(42, 9): &"bananas", Vector2i(33, 9): &"shelf", Vector2i(10, 28): &"bananas", Vector2i(32, 28): &"gurney",
 }
 
+## Куда может залезть немая: клетка мебели и высота её верха.
+const PERCHES: Dictionary[Vector2i, float] = {
+	Vector2i(3, 3): 2.86, Vector2i(7, 3): 2.86, Vector2i(33, 9): 2.86, Vector2i(21, 1): 2.86,
+	Vector2i(18, 3): 3.14, Vector2i(25, 3): 3.14, Vector2i(5, 20): 2.72, Vector2i(7, 23): 2.72,
+	Vector2i(24, 16): 2.32, Vector2i(17, 38): 2.32, Vector2i(26, 38): 2.32,
+}
+## Трубы вентиляции под потолком: клетки, над которыми висят люки.
+const VENTS: Array[Array] = [
+	[Vector2i(8, 7), Vector2i(16, 20)], [Vector2i(34, 6), Vector2i(27, 20)], [Vector2i(6, 25), Vector2i(19, 35)],
+]
+const VENT_FLOOR: float = 4.6
+
 var _floor: Dictionary[Vector2i, bool] = {}
 var _grid: AStarGrid2D = AStarGrid2D.new()
 
@@ -113,6 +125,18 @@ static func to_cell(point: Vector3) -> Vector2i:
 
 static func to_world(cell: Vector2i) -> Vector3:
 	return Vector3((cell.x + 0.5) * CELL, 0.0, (cell.y + 0.5) * CELL)
+
+
+static func vent_length(index: int) -> float:
+	return to_world(VENTS[index][0]).distance_to(to_world(VENTS[index][1]))
+
+
+static func vent_direction(index: int) -> Vector3:
+	return (to_world(VENTS[index][1]) - to_world(VENTS[index][0])).normalized()
+
+
+static func vent_point(index: int, along: float) -> Vector3:
+	return to_world(VENTS[index][0]) + vent_direction(index) * along + Vector3.UP * VENT_FLOOR
 
 
 func is_floor(cell: Vector2i) -> bool:

@@ -53,6 +53,10 @@ func _draw() -> void:
 		draw_rect(rect, LevelInfo.ROOM_COLORS[id], false, 2.0)
 	for cell: Vector2i in LevelInfo.PROPS:
 		draw_rect(Rect2(_origin() + (Vector2(cell) + Vector2.ONE * 0.12) * unit, Vector2.ONE * unit * 0.76), Color(0, 0, 0, 0.45))
+	for vent: Array in LevelInfo.VENTS:
+		draw_dashed_line(_to_map(LevelInfo.to_world(vent[0] as Vector2i)), _to_map(LevelInfo.to_world(vent[1] as Vector2i)), Color(UiKit.ROUTE, 0.5), 3.0, 9.0)
+	for cell: Vector2i in LevelInfo.PERCHES:
+		draw_circle(_to_map(LevelInfo.to_world(cell)), unit * 0.22, UiKit.ROUTE)
 	for id: StringName in LevelInfo.ROOMS:
 		var area: Rect2i = LevelInfo.ROOMS[id]
 		var title: String = LevelInfo.ROOM_NAMES[id]
@@ -67,4 +71,4 @@ func _draw() -> void:
 		var side: Vector2 = ahead.orthogonal()
 		draw_colored_polygon(PackedVector2Array([spot + ahead * 14, spot - ahead * 9 + side * 9, spot - ahead * 9 - side * 9]),
 				Types.ROLE_COLORS[player.role])
-	draw_string(font, Vector2(40, size.y - 28), "Клик — поставить зелёную метку     M — закрыть", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.DIM)
+	draw_string(font, Vector2(40, size.y - 28), "Клик — поставить зелёную метку     M — закрыть     Точки — куда залезть, пунктир — вентиляция", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.DIM)

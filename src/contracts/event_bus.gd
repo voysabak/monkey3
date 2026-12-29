@@ -35,6 +35,10 @@ signal critter_hurt(id: int, by: Types.Role)
 signal critter_died(id: int, kind: StringName, point: Vector3)
 ## Мелкие закончились, можно брать добычу.
 signal swarm_cleared(point: Vector3)
+## Немая залезла (up) или спрыгнула.
+signal player_climbed(role: Types.Role, up: bool)
+## Немая обокрала монстра: teeth — челюсть Чихуна, banana — банан Охотника.
+signal monster_robbed(id: int, what: StringName)
 signal shout_given(shout: Types.Shout)
 ## Монстр набирает воздух перед атакой. Этот звук слышит только слепая.
 signal enemy_inhaled(enemy_id: int, seconds: float)

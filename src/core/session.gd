@@ -34,6 +34,7 @@ var lights_out_until: float = -1.0
 ## Сколько попаданий слепой осталось, чтобы вернуть свет.
 var dark_hits_left: int = 0
 var _echo_ready_at: float = 0.0
+var _steal_ready_at: float = 0.0
 
 
 func setup() -> void:
@@ -109,6 +110,41 @@ func nearest_monster(point: Vector3) -> Monster:
 
 func critters_left() -> int:
 	return others.filter(func(monster: Monster) -> bool: return monster is Critter and monster.is_alive()).size()
+
+
+## Видит ли монстр обезьяну из этой точки. Кто наверху или в трубе, того не видно.
+func sees(from: Vector3, player: Player, radius: float = 0.0) -> bool:
+	return not player.climber.is_up() and level.has_line(from, player.global_position, radius)
+
+
+## Кого немая может обокрасть прямо сейчас: рядом, с карманами и не смотрит на неё.
+func steal_target(role: Types.Role) -> Monster:
+	if role != Types.Role.MUTE or clock < _steal_ready_at or players[role].climber.is_up() or players[role].is_down():
+		return null
+	var tricks: TrickBalance = players[role].climber.balance
+	var best: Monster = null
+	for monster: Monster in monsters():
+		var distance: float = players[role].global_position.distance_to(monster.global_position)
+		if distance <= tricks.steal_reach and monster.can_be_robbed() and not monster.watches(players[role], tricks.caught_arc) \
+				and (best == null or distance < players[role].global_position.distance_to(best.global_position)):
+			best = monster
+	return best
+
+
+func request_steal(role: Types.Role) -> bool:
+	var victim: Monster = steal_target(role) if _can_act() else null
+	if victim == null:
+		return false
+	_steal_ready_at = clock + players[role].climber.balance.steal_cooldown
+	victim.rob()
+	return true
+
+
+## Залезть или слезть.
+func request_climb(role: Types.Role) -> bool:
+	if not _can_act():
+		return false
+	return players[role].climber.climb_down() if players[role].climber.is_up() else players[role].climber.climb()
 
 
 ## Шум обезьяны слышат все монстры в радиусе.
@@ -221,7 +257,7 @@ func request_lure(role: Types.Role, point: Vector3) -> bool:
 
 ## slot 0 — первая способность роли, 1 — вторая.
 func request_ability(role: Types.Role, slot: int) -> bool:
-	return _can_act() and abilities.use(role, slot)
+	return _can_act() and not players[role].climber.is_up() and abilities.use(role, slot)
 
 
 ## Эхо слепая включает сама.

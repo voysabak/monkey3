@@ -60,6 +60,12 @@ func damage_team(amount: int) -> void:
 		_finish(false, &"health")
 
 
+func heal_team(amount: int) -> void:
+	if is_running():
+		team_health = mini(rules.team_health, team_health + amount)
+		EventBus.team_health_changed.emit(team_health, rules.team_health)
+
+
 func loot_taken() -> void:
 	if phase == Types.Phase.LOOT:
 		_session.votes.start()

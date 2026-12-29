@@ -34,6 +34,7 @@ var _lure_at: float = 0.0
 var _ability_at: float = 0.0
 ## Куда вести: сказала глухая, крикнула слепая или услышала сама.
 var _known: Vector3 = Vector3.INF
+var _descend_at: float = -20.0
 var _search: int = 0
 var _warned_until: float = -1.0
 var _track_at: float = 3.0
@@ -72,6 +73,15 @@ func _physics_process(_delta: float) -> void:
 		var threat: Monster = session.nearest_monster(player.global_position)
 		if threat != null:
 			session.request_dodge(player.role, threat.escape_direction(player))
+	if player.climber.is_up():
+		# Переждала наверху — и обратно к своим.
+		if session.clock >= _descend_at:
+			session.request_climb(player.role)
+		if player.role == Types.Role.MUTE:
+			_listen()
+		return
+	if player.role == Types.Role.MUTE and _do_trick():
+		return
 	var critter: Critter = _critter_near()
 	if critter != null:
 		_fight_critter(critter)
@@ -88,6 +98,26 @@ func _physics_process(_delta: float) -> void:
 		_call_tracks()
 	elif player.role == Types.Role.MUTE:
 		_listen()
+
+
+## Немая-напарница ворует, если монстр занят другими, и прячется наверх, если гонятся за ней.
+func _do_trick() -> bool:
+	if session.request_steal(player.role):
+		return true
+	var hunter: Hunter = session.hunter
+	if hunter == null or not hunter.is_alive() or not _enemy_near():
+		return false
+	if hunter.target == player.role:
+		if player.climber.offer() == &"perch" and session.clock > _descend_at + 20.0 and session.request_climb(player.role):
+			_descend_at = session.clock + session.rng.randf_range(4.0, 7.0)
+			return true
+		return false
+	var spot: Vector3 = hunter.global_position - hunter.facing() * 1.8
+	if hunter.robbed or not hunter.is_fighting() or hunter.windup_progress > 0.0 or session.clock - _fight_since < 3.0 \
+			or player.global_position.distance_to(spot) > 9.0 or not session.level.is_walkable(spot):
+		return false
+	_walk(spot)
+	return true
 
 
 ## Ближайший мелкий, о котором обезьяна знает сама или по метке глухой.

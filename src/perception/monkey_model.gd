@@ -154,6 +154,13 @@ func _process(delta: float) -> void:
 	elif _player.role == Types.Role.BLIND and stride < 0.1:
 		_arms[1].rotation.x = 0.5
 	_pose_knock(delta)
+	if _player.climber.is_up():
+		# Сидит на корточках, поджав лапы.
+		_body.position.y = -0.22
+		_body.rotation.x = -0.25
+		for index: int in 2:
+			_legs[index].rotation.x = 1.3
+			_arms[index].rotation = Vector3(0.7, 0, (index * 2 - 1) * 0.35)
 	Paws.pose_to(_arms[0], &"open")
 	Paws.pose_to(_arms[1], &"grip" if _player.role == Types.Role.BLIND or _swing > 0.0 else &"open")
 	var alarm: bool = _player.session.clock < _player.gesture_until and _player.gesture == Types.Gesture.DANGER
