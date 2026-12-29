@@ -59,7 +59,7 @@ func _play(role: Types.Role) -> void:
 	_check(game.session.armory.held.has(role), title + ": E берёт оружие")
 	await _tap(KEY_T)
 	# Все виды шума рисуются без ошибок.
-	for source: StringName in [&"thing", &"lever", &"m101", &"hunter", &"lure", &"loot"]:
+	for source: StringName in [&"thing", &"lever", &"m101", &"hunter", &"lure", &"loot", &"rift"]:
 		EventBus.noise_made.emit(source, me.global_position + Vector3(2, 0, 0), 1.0)
 	await _wait(SCREEN_WAIT)
 	_check(not game.session.armory.held.has(role), title + ": T бросает")
@@ -155,10 +155,17 @@ func _win(game: Game, role: Types.Role, title: String) -> void:
 	_check(session.match_state.phase == Types.Phase.EVACUATION, title + ": эвакуация")
 	me.global_position = session.level.room_center(LevelInfo.AIRLOCK)
 	for attempt: int in 120:
-		if not session.is_running():
+		if session.match_state.phase != Types.Phase.EVACUATION:
 			break
 		await _wait(0.5)
-	_check(session.match_state.victory, title + ": боты сами дошли до шлюза, победа")
+	_check(game.choice.visible, title + ": боты сами дошли до шлюза, выбор у разлома")
+	var restore: bool = role == Types.Role.DEAF
+	await _press_button("Вернуть чувства" if restore else "Спасти вселенные")
+	for attempt: int in 40:
+		if game.message.visible:
+			break
+		await _wait(0.25)
+	_check(session.match_state.ending == (Types.Ending.RESTORE if restore else Types.Ending.SAVE), title + ": финал тот, что выбрал игрок")
 	_check(game.message.visible, title + ": экран итога")
 	await _press_button("Ещё раз")
 	var again: Game = _main.get("_game")

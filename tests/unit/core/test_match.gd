@@ -23,7 +23,12 @@ func test_full_match() -> void:
 	check(session.is_running(), "двоих в шлюзе мало")
 	TestWorld.hide(session, Types.Role.BLIND)
 	session.match_state.update(0.1)
-	check(session.match_state.victory, "втроём — победа")
+	check_equal(int(session.match_state.phase), int(Types.Phase.CHOICE), "втроём — выбор у разлома")
+	session.match_state.update(601.0)
+	check(session.is_running(), "пока думают, часы стоят")
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		session.request_ending(role, Types.Ending.SAVE)
+	check(session.match_state.victory, "выбрали — победа")
 	TestWorld.destroy(session)
 
 

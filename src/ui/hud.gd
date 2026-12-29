@@ -56,7 +56,7 @@ const BRUTE_TEXT: Dictionary[Types.Role, String] = {
 	Types.Role.BLIND: "Завхоза не победить силой. Слушайте ключи, заманивайте криком",
 }
 const REASONS: Dictionary[StringName, String] = {
-	&"health": "Отряд повержен", &"time": "Время вышло", &"evacuated": "Вы выбрались",
+	&"health": "Отряд повержен", &"time": "Время вышло", &"restored": "Чувства вернулись", &"saved": "Вселенные спасены",
 }
 
 const BOSS_NAMES: Array[String] = ["ВИКТОР ПАЛЫЧ", "ВТОРОЙ ВИКТОР ПАЛЫЧ", "ПОСЛЕДНИЙ ВИКТОР ПАЛЫЧ"]
@@ -210,7 +210,10 @@ func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
 		Types.Phase.LOOT:
 			notice("Готово! Подберите добычу", 4.0)
 		Types.Phase.EVACUATION:
-			notice("Охота окончена. Все в шлюз!", 5.0)
+			notice("В шлюзе открылся разлом! Все туда", 5.0)
+		Types.Phase.RESULT:
+			if session.match_state.ending != Types.Ending.NONE:
+				notice("Разлом открывается настежь!" if session.match_state.ending == Types.Ending.RESTORE else "Разлом закрывается!", 3.0)
 
 
 func _on_note(id: int) -> void:
@@ -414,7 +417,9 @@ func _draw_objective() -> void:
 		Types.Phase.VOTING:
 			text = "Решите, кому отдать улучшение"
 		Types.Phase.EVACUATION:
-			text = "Вернитесь в шлюз втроём  %d / 3" % state.players_in_airlock()
+			text = "К разлому в шлюзе, втроём  %d / 3" % state.players_in_airlock()
+		Types.Phase.CHOICE:
+			text = "Решите, что делать с разломом"
 	_text(Vector2(size.x * 0.5, 44), text, 22, UiKit.INK)
 	_text(Vector2(size.x * 0.5, 70), Types.ROLE_NAMES[_role], 18, Types.ROLE_COLORS[_role])
 

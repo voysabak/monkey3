@@ -79,6 +79,12 @@ func _connect_events() -> void:
 	EventBus.weapon_thrown.connect(func(role: Types.Role, _kind: StringName) -> void: _at_player(&"swing", role))
 	EventBus.armor_torn.connect(func(_id: int) -> void: _play(&"crash", _session.hunter.global_position, 5.0))
 	EventBus.armor_grown.connect(func(_id: int) -> void: _play(&"crack", _session.hunter.global_position, 3.0))
+	EventBus.noise_made.connect(func(source: StringName, point: Vector3, _loudness: float) -> void:
+		if source == &"rift":
+			_play(&"rift", point, 2.0))
+	EventBus.match_ended.connect(func(_won: bool, reason: StringName) -> void:
+		if reason in [&"restored", &"saved"]:
+			_play(&"roar" if reason == &"restored" else &"light", _session.rift_point(), 6.0))
 	EventBus.trap_fired.connect(func(index: int) -> void:
 		var kind: StringName = LevelInfo.TRAPS[index][0]
 		_play({&"crane": &"crash", &"current": &"zap", &"frost": &"foam"}[kind] as StringName, TrapService.center(index), 7.0)

@@ -73,6 +73,9 @@ func _physics_process(_delta: float) -> void:
 	if session.match_state.phase == Types.Phase.VOTING:
 		_vote()
 		return
+	if session.match_state.phase == Types.Phase.CHOICE:
+		_choose_ending()
+		return
 	if session.clock >= _dodge_at:
 		_dodge_at = INF
 		var threat: Monster = session.nearest_monster(player.global_position)
@@ -773,6 +776,18 @@ func _vote() -> void:
 	if human != Types.Role.NONE and _is_first_bot():
 		choice = session.votes.choice_of(human)
 	session.request_vote(player.role, choice)
+
+
+## Напарники голосуют за разное, поэтому финал решает человек. Без человека — как карта ляжет.
+func _choose_ending() -> void:
+	if session.final_vote.has_voted(player.role) or human != Types.Role.NONE and not session.final_vote.has_voted(human):
+		return
+	if _vote_at < 0.0:
+		_vote_at = session.clock + session.rng.randf_range(0.8, 2.2)
+	if session.clock < _vote_at:
+		return
+	var restore: bool = _is_first_bot() if human != Types.Role.NONE else session.rng.randf() < 0.5
+	session.request_ending(player.role, Types.Ending.RESTORE if restore else Types.Ending.SAVE)
 
 
 func _is_first_bot() -> bool:

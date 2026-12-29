@@ -3,7 +3,9 @@ extends RefCounted
 ## Общие типы. Менять только через Lead (ARCHITECTURE.md, раздел 6).
 
 enum Role { NONE, MUTE, DEAF, BLIND }
-enum Phase { LOBBY, HUNT, LOOT, VOTING, EVACUATION, RESULT }
+enum Phase { LOBBY, HUNT, LOOT, VOTING, EVACUATION, CHOICE, RESULT }
+## Финал: вернуть себе чувства или закрыть разлом (Q-08).
+enum Ending { NONE, RESTORE, SAVE }
 ## DANGER — «Берегись!»: так немая передаёт глухой крик слепой.
 enum Gesture { LEFT, RIGHT, FORWARD, BACK, STOP, FOLLOW, DANGER }
 ## Голосовые команды глухой слепой. Стороны — как их видит сама глухая.

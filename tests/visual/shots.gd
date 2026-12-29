@@ -228,8 +228,22 @@ func _rooms(session: Session, me: Player) -> void:
 	(_find_panel(_game) as LorePanel).toggle()
 	await _wait(0.5)
 	await _shot("lore")
-	session.match_state.damage_team(9)
-	await _wait(0.3)
+	session.match_state.phase = Types.Phase.EVACUATION
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		session.players[role].global_position = session.rift_point() + Vector3((role - 2) * 1.6, -1.7, -5.0)
+	session.players[Types.Role.MUTE if _role != Types.Role.MUTE else Types.Role.DEAF].global_position = session.level.room_center(LevelInfo.HUB)
+	me.look_toward(session.rift_point())
+	await _wait(2.0)
+	await _shot("rift")
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		session.players[role].global_position = session.rift_point() + Vector3((role - 2) * 1.6, -1.7, -5.0)
+	await _wait(0.5)
+	await _shot("choice")
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		session.request_ending(role, Types.Ending.SAVE if _role == Types.Role.MUTE else Types.Ending.RESTORE)
+	await _wait(1.5)
+	await _shot("ending")
+	await _wait(1.5)
 	await _shot("result")
 	get_tree().quit()
 

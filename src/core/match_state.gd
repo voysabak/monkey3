@@ -12,6 +12,7 @@ var stages: Array[StringName] = []
 var escorts: Array[int] = []
 var victory: bool = false
 var end_reason: StringName = &""
+var ending: Types.Ending = Types.Ending.NONE
 var _session: Session
 
 
@@ -28,6 +29,7 @@ func _init(session: Session) -> void:
 		if stage() != &"boss":
 			_finish_hunt(point))
 	session.votes.decided.connect(_on_vote_decided)
+	session.final_vote.decided.connect(_on_ending_decided)
 
 
 func start() -> void:
@@ -76,13 +78,15 @@ func loot_taken() -> void:
 
 
 func update(delta: float) -> void:
-	if not is_running():
+	# У разлома думают сколько нужно: часы стоят.
+	if not is_running() or phase == Types.Phase.CHOICE:
 		return
 	time_left = maxf(0.0, time_left - delta)
 	if time_left <= 0.0:
 		_finish(false, &"time")
 	elif phase == Types.Phase.EVACUATION and players_in_airlock() == _session.players.size():
-		_finish(true, &"evacuated")
+		_session.final_vote.start()
+		_set_phase(Types.Phase.CHOICE)
 
 
 func players_in_airlock() -> int:
@@ -110,6 +114,13 @@ func _on_vote_decided(winner: Types.Role) -> void:
 		_set_phase(Types.Phase.EVACUATION)
 	else:
 		_begin_hunt()
+
+
+func _on_ending_decided(choice: Types.Ending) -> void:
+	if phase != Types.Phase.CHOICE:
+		return
+	ending = choice
+	_finish(true, &"restored" if choice == Types.Ending.RESTORE else &"saved")
 
 
 func _finish(won: bool, reason: StringName) -> void:

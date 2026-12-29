@@ -14,7 +14,7 @@ func setup(session: Session, role: Types.Role) -> void:
 	_role = role
 	visible = false
 	var content: VBoxContainer = UiKit.centered_panel(self)
-	UiKit.label(content, "Вирус в добыче даёт силу. Кому?", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(content, "Искра разлома даёт силу. Кому?", 32).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var line: HBoxContainer = UiKit.row(content, 18)
 	for choice: Types.Role in Types.PLAYABLE_ROLES:
 		var card: VBoxContainer = UiKit.column(line, 10)
