@@ -4,6 +4,7 @@ extends Node3D
 
 var _player: Player
 var _shown: int = -1
+var _own_view: bool = false
 
 
 ## Вешает оружие в кулак: kind — monkey_arm у тела, view_arm у камеры.
@@ -14,6 +15,7 @@ static func attach(joint: Node3D, player: Player, kind: String) -> HeldWeapon:
 	if kind == "monkey_arm":
 		weapon.rotation.x = -PI * 0.5
 	else:
+		weapon._own_view = true
 		weapon.scale = Vector3.ONE * 0.55
 		weapon.rotation = Vector3(-0.35, 0, 0.12)
 	joint.add_child(weapon)
@@ -29,7 +31,11 @@ func _process(_delta: float) -> void:
 	for child: Node in get_children():
 		child.queue_free()
 	if held != null:
-		add_child(build(held.kind))
+		var model: Node3D = build(held.kind)
+		add_child(model)
+		if _own_view and held.kind == &"pan":
+			# Хозяйка любуется яичницей.
+			model.rotation.y = PI
 
 
 static func build(kind: StringName) -> Node3D:
@@ -38,7 +44,7 @@ static func build(kind: StringName) -> Node3D:
 	var wood: Material = Surfaces.of("crate", 0.7, Color(0.85, 0.6, 0.38))
 	match kind:
 		&"chair":
-			# Держат за ножку: сиденье сверху, вверх тормашками.
+			# Держат за переднюю ножку.
 			for x: float in [0.0, 0.36]:
 				for z: float in [0.0, 0.36]:
 					Furniture.tube(root, 0.02, 0.026, 0.5, Vector3(x, 0.17, z), wood)
@@ -82,7 +88,7 @@ static func build(kind: StringName) -> Node3D:
 static func rest_pose(kind: StringName) -> Transform3D:
 	match kind:
 		&"chair":
-			return Transform3D(Basis(Vector3.RIGHT, PI), Vector3(-0.18, 0.44, 0.18))
+			return Transform3D(Basis.IDENTITY, Vector3(-0.18, 0.08, -0.18))
 		&"flask":
 			return Transform3D(Basis.IDENTITY, Vector3(0, 0.45, 0))
 		&"extinguisher":
