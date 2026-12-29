@@ -4,7 +4,7 @@ extends Node3D
 
 const DEBRIS: Dictionary[StringName, Color] = {
 	&"chair": Color(0.6, 0.38, 0.2), &"leg": Color(0.6, 0.38, 0.2), &"flask": Color(0.4, 1.0, 0.25),
-	&"extinguisher": Color(0.95, 0.96, 1.0), &"pan": Color(0.3, 0.3, 0.32), &"plunger": Color(0.75, 0.12, 0.1),
+	&"extinguisher": Color(0.95, 0.96, 1.0), &"pan": Color(0.3, 0.3, 0.32), &"plunger": Color(0.75, 0.12, 0.1), &"badge": Color(0.95, 0.95, 0.9),
 }
 
 var _session: Session

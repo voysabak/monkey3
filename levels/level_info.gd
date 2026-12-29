@@ -96,6 +96,17 @@ const WEAPONS: Array[Array] = [
 	[&"extinguisher", Vector2i(3, 18)], [&"plunger", Vector2i(6, 22)], [&"chair", Vector2i(5, 5)],
 	[&"pan", Vector2i(35, 2)], [&"chair", Vector2i(37, 4)], [&"extinguisher", Vector2i(40, 18)], [&"flask", Vector2i(35, 24)],
 ]
+## Ловушки: вид, середина полосатого круга, клетка у рычага.
+const TRAPS: Array[Array] = [
+	[&"crane", Vector2i(8, 20), Vector2i(6, 17)], [&"crane", Vector2i(21, 21), Vector2i(24, 24)],
+	[&"current", Vector2i(39, 23), Vector2i(36, 24)], [&"frost", Vector2i(21, 6), Vector2i(24, 8)],
+	[&"current", Vector2i(37, 5), Vector2i(34, 4)],
+]
+## Картонные коробки: в них помещается любая обезьяна.
+const BOXES: Array[Vector2i] = [
+	Vector2i(16, 24), Vector2i(27, 17), Vector2i(2, 24), Vector2i(8, 18), Vector2i(34, 21), Vector2i(41, 25),
+	Vector2i(17, 7), Vector2i(26, 2), Vector2i(2, 7), Vector2i(8, 4), Vector2i(41, 8), Vector2i(34, 8), Vector2i(11, 30), Vector2i(31, 30),
+]
 ## Трубы вентиляции под потолком: клетки, над которыми висят люки.
 const VENTS: Array[Array] = [
 	[Vector2i(8, 7), Vector2i(16, 20)], [Vector2i(34, 6), Vector2i(27, 20)], [Vector2i(6, 25), Vector2i(19, 35)],
@@ -223,5 +234,6 @@ func find_path(from: Vector3, to: Vector3) -> Array[Vector3]:
 	for cell: Vector2i in _grid.get_id_path(start, to_cell(finish)):
 		path.append(to_world(cell))
 	if not path.is_empty():
-		path[-1] = finish
+		# Середина последней клетки остаётся: к вещи у самой мебели крупный монстр иначе не подойдёт.
+		path.append(finish)
 	return path

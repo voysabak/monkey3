@@ -59,7 +59,7 @@ func _play(role: Types.Role) -> void:
 	_check(game.session.armory.held.has(role), title + ": E берёт оружие")
 	await _tap(KEY_T)
 	# Все виды шума рисуются без ошибок.
-	for source: StringName in [&"thing", &"m101", &"hunter", &"lure", &"loot"]:
+	for source: StringName in [&"thing", &"lever", &"m101", &"hunter", &"lure", &"loot"]:
 		EventBus.noise_made.emit(source, me.global_position + Vector3(2, 0, 0), 1.0)
 	await _wait(SCREEN_WAIT)
 	_check(not game.session.armory.held.has(role), title + ": T бросает")
@@ -135,7 +135,7 @@ func _win(game: Game, role: Types.Role, title: String) -> void:
 	var me: Player = session.players[role]
 	for number: int in 3:
 		for monster: Monster in session.monsters():
-			monster.receive_hit(Types.Role.BLIND, 5000)
+			monster.receive_hit(Types.Role.BLIND, 50000)
 		_check(session.has_loot(), "%s: охота %d закончена" % [title, number + 1])
 		me.global_position = session.loot_position
 		await _tap(KEY_E)

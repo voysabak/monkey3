@@ -35,6 +35,9 @@ var _ability_at: float = 0.0
 ## Куда вести: сказала глухая, крикнула слепая или услышала сама.
 var _known: Vector3 = Vector3.INF
 var _throw_at: float = 0.0
+var _call_at: float = 0.0
+var _plan_until: float = -1.0
+var _trap: int = 0
 var _descend_at: float = -20.0
 var _search: int = 0
 var _warned_until: float = -1.0
@@ -85,8 +88,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	_use_weapon()
 	var critter: Critter = _critter_near()
+	var brute: Brute = session.brute()
 	if critter != null:
 		_fight_critter(critter)
+	elif brute != null and _outwit(brute):
+		pass
 	elif _enemy_near():
 		if _fight_since < 0.0:
 			_fight_since = session.clock
@@ -102,6 +108,91 @@ func _physics_process(_delta: float) -> void:
 		_listen()
 
 
+## Большого не бьёт, а заманивает: одна у рычага, остальные — приманка за полосатым кругом.
+func _outwit(brute: Brute) -> bool:
+	if brute.is_frozen() and player.global_position.distance_to(brute.global_position) < 14.0:
+		player.look_toward(brute.global_position, 0.3)
+		if player.global_position.distance_to(brute.global_position) > 2.2:
+			_walk(brute.global_position, false)
+		else:
+			session.request_attack(player.role)
+		return true
+	var trap: int = plan_trap()
+	var lever: Vector3 = TrapService.lever(trap)
+	var center: Vector3 = TrapService.center(trap)
+	var here: int = session.traps.nearest(player.role)
+	if here >= 0 and session.traps.is_ready(here) and TrapService.center(here).distance_to(brute.global_position) < TrapService.info(here).radius * 0.75 \
+			and (human == Types.Role.NONE or session.traps.nearest(human) != here):
+		return session.request_trap(player.role)
+	if human != Types.Role.NONE and session.players[human].global_position.distance_to(lever) > 14.0:
+		return _flee(brute)
+	var puller: bool = player.role == (Types.Role.MUTE if human != Types.Role.MUTE else Types.Role.DEAF)
+	var chased: bool = brute.is_hunting(player.role)
+	if puller:
+		if player.global_position.distance_to(lever) > 1.4:
+			_walk(lever)
+			return true
+		player.look_toward(center, 0.3)
+		if session.traps.is_ready(trap):
+			_bait(brute, center)
+		return true
+	if not chased and session.clock >= _call_at and player.global_position.distance_to(center) < 9.0 and session.traps.is_ready(trap):
+		_call_at = session.clock + session.rng.randf_range(3.0, 5.0)
+		if player.role == Types.Role.BLIND:
+			session.request_shout(player.role, Types.Shout.HEAR)
+		else:
+			session.request_command(player.role, Types.Command.COME)
+	# Встаёт так, чтобы круг был между ней и монстром.
+	var away: Vector3 = center - brute.global_position
+	away.y = 0.0
+	var spot: Vector3 = session.level.nearest_walkable(center + away.normalized() * (TrapService.info(trap).radius + 1.5))
+	if player.global_position.distance_to(spot) > 0.8:
+		_walk(spot)
+	else:
+		player.look_toward(brute.global_position, 0.2)
+	return true
+
+
+## Кидает в круг бейдж или игрушку, смотря что есть.
+func _bait(brute: Brute, center: Vector3) -> void:
+	if session.clock < _lure_at or player.role != Types.Role.MUTE:
+		return
+	if session.armory.held.has(player.role) and session.armory.held[player.role].kind == &"badge":
+		if player.can_see(center, 12.0, 6.0):
+			_lure_at = session.clock + 2.0
+			player.pitch = 0.0
+			session.request_throw(player.role)
+	elif brute.global_position.distance_to(center) < 18.0 and session.request_lure(player.role, center):
+		_lure_at = session.clock + 3.0
+
+
+## Человек далеко от ловушек: убегает от погони, прячется в коробку, если его не видят.
+func _flee(brute: Brute) -> bool:
+	var distance: float = player.global_position.distance_to(brute.global_position)
+	if distance > 9.0 or not session.level.has_line(player.global_position, brute.global_position):
+		return false
+	if not brute.is_hunting(player.role) and player.climber.offer() == &"box" and session.request_climb(player.role):
+		_descend_at = session.clock + session.rng.randf_range(4.0, 7.0)
+		return true
+	_retreat(brute.global_position)
+	return true
+
+
+## Ловушка, к которой ближе всего отряду. Все боты считают одинаково.
+func plan_trap() -> int:
+	if session.clock < _plan_until:
+		return _trap
+	_plan_until = session.clock + 2.0
+	var anchor: Vector3 = session.players[human if human != Types.Role.NONE else Types.Role.MUTE].global_position
+	var best: float = INF
+	for index: int in LevelInfo.TRAPS.size():
+		var score: float = anchor.distance_to(TrapService.lever(index)) + session.traps.cooldown_left(index) * 3.0
+		if score < best:
+			best = score
+			_trap = index
+	return _trap
+
+
 ## Подбирает, что попадётся под лапу, и швыряет в монстра издалека. Слепая верна бите.
 func _use_weapon() -> void:
 	if player.role == Types.Role.BLIND or session.has_loot():
@@ -109,7 +200,7 @@ func _use_weapon() -> void:
 	if not session.armory.held.has(player.role):
 		session.request_take(player.role)
 		return
-	if session.clock < _throw_at:
+	if session.clock < _throw_at or session.armory.held[player.role].kind == &"badge":
 		return
 	for monster: Monster in session.monsters():
 		var distance: float = player.global_position.distance_to(monster.global_position)
@@ -475,6 +566,8 @@ func objective() -> Vector3:
 			return session.loot_position
 		Types.Phase.EVACUATION:
 			return session.level.room_center(LevelInfo.AIRLOCK)
+	if session.brute() != null:
+		return TrapService.lever(plan_trap())
 	if _known != Vector3.INF and player.global_position.distance_to(_known) < 2.5:
 		_known = Vector3.INF
 	if _known != Vector3.INF:
@@ -517,6 +610,9 @@ func _speak() -> void:
 			and session.level.has_line(player.global_position, small.global_position):
 		_guide_to_critter(blind, small as Critter)
 		return
+	if small is Brute and small.global_position.distance_to(blind.global_position) < 11.0:
+		_guide_from_brute(blind, small as Brute)
+		return
 	var guide: Player = session.players[Types.Role.MUTE]
 	var goal: Vector3 = session.loot_position if session.has_loot() else guide.global_position
 	if session.has_loot() and blind.global_position.distance_to(goal) < Session.PICKUP_DISTANCE:
@@ -539,6 +635,21 @@ func _guide_to_critter(blind: Player, critter: Critter) -> void:
 		_say("%s прямо!" % title, 0.8)
 	else:
 		_say("Перед тобой! БЕЙ!", 0.7)
+
+
+## От Завхоза слепую уводят, а замороженного велят бить.
+func _guide_from_brute(blind: Player, brute: Brute) -> void:
+	var side: String = {"прямо": "впереди", "направо": "справа", "налево": "слева", "назад": "сзади"}[relative_name(blind, brute.global_position)]
+	var trap: int = session.traps.nearest(Types.Role.BLIND)
+	if brute.is_frozen():
+		EventBus.bot_pointed.emit(brute.global_position)
+		_say("Он замёрз, он %s! БЕЙ!" % side, 0.8)
+	elif trap >= 0 and session.traps.is_ready(trap):
+		_say("Дёргай рычаг! Жми E!" if session.traps.holds(trap, brute.global_position) else "Ты у рычага. Жди...", 0.7)
+	else:
+		var step: Vector3 = _agent.waypoint(blind.global_position, TrapService.lever(plan_trap()), session.clock)
+		EventBus.bot_pointed.emit(step)
+		_say("Завхоз %s! Иди %s!" % [side, relative_name(blind, step)], 1.0)
 
 
 ## Ведёт слепую в бою: к слабому месту, когда монстр открыт, иначе прямо к нему.

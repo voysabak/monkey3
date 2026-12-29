@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrapBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/trap_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frost"
+title = "открыть азот"
+damage = 60
+radius = 3.0
+delay = 0.35
+stun = 6.0
+recharge = 20.0
+knock = 0.0

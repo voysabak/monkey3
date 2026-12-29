@@ -3,9 +3,10 @@ extends RefCounted
 ## Лазание немой: наверх на отмеченную мебель и по трубам вентиляции под потолком.
 ## Наверху монстры её не достают и теряют из виду.
 
-enum Place { FLOOR, HOP, PERCH, VENT }
+enum Place { FLOOR, HOP, PERCH, VENT, BOX }
 
 const EYE_HEIGHT: float = 0.8
+const BOX_REACH: float = 1.7
 
 var place: Place = Place.FLOOR
 var balance: TrickBalance = load("res://data/tricks.tres") as TrickBalance
@@ -15,6 +16,8 @@ var vent: int = -1
 var crawled: float = 0.0
 ## Точка на полу, откуда залезла или куда слезет.
 var footing: Vector3
+## Монстр видел, как она пряталась.
+var exposed: bool = false
 var _player: Player
 var _next: Place
 var _from: Vector3
@@ -32,9 +35,29 @@ func is_up() -> bool:
 	return place != Place.FLOOR
 
 
-## Что рядом: &"perch", &"vent" или пусто.
+## Спрятана ли от глаз и когтей.
+func is_safe() -> bool:
+	return is_up() and not exposed
+
+
+func is_boxed() -> bool:
+	return place == Place.BOX or place == Place.HOP and _next == Place.BOX
+
+
+## Монстр вытряхнул её из коробки.
+func eject() -> void:
+	place = Place.FLOOR
+	exposed = false
+	_player.global_position = _landing()
+
+
+## Что рядом: &"perch", &"vent", &"box" или пусто. В коробку помещается любая.
 func offer() -> StringName:
-	if _player.role != Types.Role.MUTE or is_up() or _player.is_down():
+	if is_up() or _player.is_down():
+		return &""
+	if _nearest_box() != Vector2i(-1, -1):
+		return &"box"
+	if _player.role != Types.Role.MUTE:
 		return &""
 	if _nearest_vent().x >= 0:
 		return &"vent"
@@ -43,6 +66,14 @@ func offer() -> StringName:
 
 func climb() -> bool:
 	match offer():
+		&"box":
+			cell = _nearest_box()
+			footing = LevelInfo.to_world(cell)
+			# Залезла на глазах у монстра — не считается.
+			exposed = _player.session.monsters().any(func(monster: Monster) -> bool:
+				return monster.is_hunting(_player.role) and _player.session.sees(monster.global_position, _player))
+			_hop(footing, Place.BOX)
+			return true
 		&"vent":
 			var mouth: Vector2i = _nearest_vent()
 			vent = mouth.x
@@ -61,6 +92,10 @@ func climb() -> bool:
 
 ## Слезает в ту сторону, куда смотрит.
 func climb_down() -> bool:
+	if place == Place.BOX:
+		exposed = false
+		_hop(_landing(), Place.FLOOR)
+		return true
 	if place != Place.PERCH:
 		return false
 	_hop(_landing(), Place.FLOOR)
@@ -115,7 +150,7 @@ func _arrive() -> void:
 		_player.safe_until = _player.down_until + Player.SAFE_SECONDS
 		return
 	for monster: Monster in _player.session.monsters():
-		if monster is Critter and monster.global_position.distance_to(_to) < balance.squash_radius:
+		if _from.y > 1.5 and monster is Critter and monster.global_position.distance_to(_to) < balance.squash_radius:
 			monster.receive_hit(_player.role, balance.squash_damage)
 
 
@@ -149,6 +184,18 @@ func _nearest_perch() -> Vector2i:
 			best_distance = distance
 			best = spot
 	return best
+
+
+func _nearest_box() -> Vector2i:
+	for spot: Vector2i in LevelInfo.BOXES:
+		var middle: Vector3 = LevelInfo.to_world(spot)
+		if _player.global_position.distance_to(middle) >= BOX_REACH:
+			continue
+		var busy: bool = _player.session.players.values().any(func(other: Player) -> bool:
+			return other != _player and other.climber.is_boxed() and other.climber.cell == spot)
+		if not busy:
+			return spot
+	return Vector2i(-1, -1)
 
 
 ## x — труба, y — её конец.

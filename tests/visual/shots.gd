@@ -106,6 +106,53 @@ func _ready() -> void:
 
 
 ## Добыча, голосование, залы, документы и итог.
+## Ловушки, коробка и Завхоз в матче.
+func _traps(session: Session, me: Player) -> void:
+	session.hunter.global_position = session.level.room_center(LevelInfo.AIRLOCK)
+	session.hunter.process_mode = Node.PROCESS_MODE_DISABLED
+	for bot: BotBrain in _game.bots:
+		bot.process_mode = Node.PROCESS_MODE_DISABLED
+	session.spawn_brute()
+	var brute: Brute = session.brute()
+	brute.process_mode = Node.PROCESS_MODE_DISABLED
+	for child: Node in brute.get_children():
+		if child is BruteModel:
+			child.process_mode = Node.PROCESS_MODE_ALWAYS
+	for index: int in [0, 2, 3]:
+		brute.stun_kind = &""
+		brute.state = Brute.State.SEARCH
+		me.global_position = TrapService.lever(index)
+		me.global_position += (me.global_position - TrapService.center(index)).normalized() * 0.9
+		me.look_toward(TrapService.center(index))
+		me.pitch = -0.05
+		brute.global_position = TrapService.center(index)
+		brute.rotation.y = me.yaw + PI + 0.4
+		await _wait(0.5)
+		if index == 0:
+			await _shot("trap-ready")
+		session.request_trap(_role)
+		await _wait(0.75)
+		await _shot("trap-" + String(LevelInfo.TRAPS[index][0]))
+		brute.health = brute.data.health
+	me.global_position = LevelInfo.to_world(LevelInfo.BOXES[6]) + Vector3(0, 0, -2.6)
+	me.look_toward(LevelInfo.to_world(LevelInfo.BOXES[6]))
+	me.pitch = -0.3
+	await _wait(0.4)
+	await _shot("box")
+	me.global_position = LevelInfo.to_world(LevelInfo.BOXES[6])
+	session.request_climb(_role)
+	brute.stun_kind = &""
+	brute.state = Brute.State.SEARCH
+	brute.global_position = me.global_position + Vector3(4, 0, 0)
+	me.look_toward(brute.global_position)
+	brute.rotation.y = me.yaw + PI
+	await _wait(0.9)
+	await _shot("box-inside")
+	me.climber.place = Climber.Place.FLOOR
+	brute.health = 0
+	session.hunter.process_mode = Node.PROCESS_MODE_INHERIT
+
+
 ## Лазание и кража глазами немой.
 func _tricks(session: Session, me: Player) -> void:
 	me.global_position = LevelInfo.to_world(Vector2i(3, 6))
@@ -146,6 +193,7 @@ func _tricks(session: Session, me: Player) -> void:
 			await _wait(0.25)
 		await _shot("hold-" + kind)
 	session.armory.held.clear()
+	await _traps(session, me)
 	var hunter: Hunter = session.hunter
 	hunter.stun(&"dance", 9.0)
 	me.global_position = hunter.global_position - hunter.facing() * 2.0

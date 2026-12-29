@@ -25,6 +25,10 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _render(0.3, func(t: float, n: float) -> float: return (n + signf(sin(TAU * 140.0 * t)) * 0.4) * exp(-t * 20.0))
 		&"foam":
 			return _render(0.7, func(t: float, n: float) -> float: return n * 0.6 * sin(PI * minf(1.0, t / 0.7)))
+		&"zap":
+			return _render(1.2, func(t: float, n: float) -> float: return (signf(sin(TAU * 100.0 * t)) * 0.4 + n * 0.6) * (0.4 + 0.6 * absf(sin(t * 47.0))) * exp(-t * 2.2))
+		&"keys":
+			return _render(0.3, func(t: float, n: float) -> float: return (sin(TAU * 4200.0 * t) + sin(TAU * 5700.0 * t)) * 0.25 * absf(sin(t * 70.0)) * exp(-t * 9.0) + n * 0.02)
 		&"patter":
 			return _render(0.07, func(t: float, n: float) -> float: return (sin(TAU * 310.0 * t) * 0.5 + n * 0.3) * exp(-t * 60.0))
 		&"squeak":

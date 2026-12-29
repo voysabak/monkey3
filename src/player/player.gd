@@ -153,7 +153,10 @@ func dodge(direction: Vector3) -> bool:
 
 ## Вызывается в момент удара монстра. true — урона нет.
 func resolve_incoming(attacker: Vector3, grace: float = 0.0) -> bool:
-	if airborne or climber.is_up() or session.clock < safe_until:
+	if climber.is_boxed() and climber.exposed:
+		climber.eject()
+		return false
+	if airborne or climber.is_safe() or session.clock < safe_until:
 		return true
 	return is_dodge_valid(session.clock - _dodge_started, session.stats.get_value(role, &"dodge_window") + grace,
 			_dodge_direction, attacker - global_position)
@@ -185,6 +188,12 @@ func _separation() -> Vector3:
 		if offset.length() < SPACING:
 			var away: Vector3 = offset.normalized() if offset.length() > 0.01 else right() * (role - 2.1)
 			push += away * (SPACING - offset.length()) * (9.0 if yields and not other.yields else 5.0)
+	var brute: Brute = session.brute()
+	if brute != null:
+		var apart: Vector3 = global_position - brute.global_position
+		apart.y = 0.0
+		if apart.length() < Brute.BODY_GAP:
+			push += (apart.normalized() if apart.length() > 0.01 else right()) * (Brute.BODY_GAP - apart.length()) * 10.0
 	# Туша монстра твёрдая: сквозь неё не пройти.
 	if session.hunter != null and session.hunter.is_alive():
 		var gap: Vector3 = global_position - session.hunter.global_position

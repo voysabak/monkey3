@@ -30,6 +30,11 @@ func is_sensed_by(role: Types.Role) -> bool:
 	return is_revealed()
 
 
+## Гонится ли за этой обезьяной.
+func is_hunting(_role: Types.Role) -> bool:
+	return false
+
+
 ## Имя источника звука на шине.
 func noise_name() -> StringName:
 	return StringName("m%d" % id)
@@ -41,6 +46,12 @@ func take_attack(role: Types.Role, damage: int, _from: Vector3) -> void:
 
 func receive_hit(_role: Types.Role, _damage: int) -> void:
 	pass
+
+
+## Попался в ловушку лаборатории.
+func trapped(kind: StringName, damage: int, seconds: float, by: Types.Role) -> void:
+	receive_hit(by, damage)
+	stun(kind, seconds)
 
 
 func stun(_kind: StringName, _seconds: float, _push: Vector3 = Vector3.ZERO) -> bool:

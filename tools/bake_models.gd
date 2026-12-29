@@ -23,6 +23,8 @@ func _ready() -> void:
 		"hunter_body": _hunter_body, "hunter_head": _hunter_head, "hunter_jaw": _hunter_jaw,
 		"hunter_arm_l": _hunter_arm.bind(-1.0), "hunter_arm_r": _hunter_arm.bind(1.0), "hunter_leg": _hunter_leg,
 		"banana": _banana, "sneezer": _sneezer, "whisper": _whisper,
+		"brute_body": _brute_body, "brute_head": _brute_head, "brute_leg": _brute_leg,
+		"brute_arm_l": _brute_arm.bind(-1.0), "brute_arm_r": _brute_arm.bind(1.0),
 	}
 	for pose: StringName in Paws.POSES:
 		for side: float in [-1.0, 1.0]:
@@ -30,6 +32,7 @@ func _ready() -> void:
 			recipes[Paws.file("view_arm", side, pose)] = _view_arm.bind(side, pose)
 	var steps: Dictionary[String, float] = {
 		"monkey_body": 0.024, "monkey_head": 0.018, 
+		"brute_body": 0.032, "brute_head": 0.02, "brute_leg": 0.026, "brute_arm_l": 0.026, "brute_arm_r": 0.026,
 		"hunter_body": 0.03, "hunter_head": 0.018, "hunter_jaw": 0.018, "hunter_leg": 0.03, "hunter_arm_l": 0.028, "hunter_arm_r": 0.028,
 	}
 	for title: String in recipes:
@@ -181,6 +184,53 @@ func _whisper(s: Sculptor) -> void:
 	for side: float in [-1.0, 1.0]:
 		s.carve(Vector3(side * 0.065, 1.0, -0.15), Vector3(0.04, 0.055, 0.05), Color(0.03, 0.04, 0.06, 0.0), 0.02)
 	s.carve(Vector3(0, 0.87, -0.165), Vector3(0.025, 0.03, 0.03), Color(0.03, 0.04, 0.06, 0.0), 0.01)
+
+
+## Завхоз: бочка в оранжевом жилете, спина горбом, пузо навыкате. Начало координат — пол.
+func _brute_body(s: Sculptor) -> void:
+	var vest := Color(0.95, 0.42, 0.06, 0.0)
+	var stripe := Color(0.9, 0.95, 0.5, 0.0)
+	var moss := Color(0.3, 0.27, 0.36, 1.0)
+	s.ball(Vector3(0, 1.25, 0.0), Vector3(0.62, 0.55, 0.56), vest)
+	s.ball(Vector3(0, 1.08, -0.2), Vector3(0.5, 0.42, 0.46), Color(0.62, 0.55, 0.62, 0.0), 0.05)
+	s.ball(Vector3(0, 1.72, 0.12), Vector3(0.64, 0.42, 0.44), vest, 0.16)
+	s.ball(Vector3(0, 2.0, 0.22), Vector3(0.5, 0.26, 0.34), moss, 0.12)
+	for side: float in [-1.0, 1.0]:
+		s.ball(Vector3(side * 0.62, 1.86, 0.06), Vector3(0.24, 0.24, 0.24), moss, 0.1)
+		s.limb(Vector3(side * 0.36, 1.92, -0.28), Vector3(side * 0.4, 1.0, -0.42), 0.05, 0.05, stripe, 0.015)
+	s.limb(Vector3(-0.5, 0.82, -0.2), Vector3(0.5, 0.82, -0.2), 0.1, 0.1, Color(0.16, 0.1, 0.07, 0.0), 0.04)
+	s.ball(Vector3(0, 1.06, -0.655), Vector3(0.035, 0.035, 0.03), Color(0.35, 0.25, 0.32, 0.0), 0.015)
+
+
+## Один глаз на пол-лица, усы как щётка и кепка.
+func _brute_head(s: Sculptor) -> void:
+	var skin := Color(0.62, 0.55, 0.62, 0.0)
+	var cap := Color(0.16, 0.3, 0.5, 0.0)
+	s.ball(Vector3(0, 0.22, -0.04), Vector3(0.34, 0.32, 0.31), skin)
+	s.ball(Vector3(0, 0.04, -0.14), Vector3(0.32, 0.19, 0.24), skin, 0.08)
+	for side: float in [-1.0, 1.0]:
+		s.ball(Vector3(side * 0.35, 0.18, 0.02), Vector3(0.05, 0.11, 0.09), skin, 0.03)
+		s.limb(Vector3(0, 0.1, -0.38), Vector3(side * 0.27, 0.0, -0.3), 0.075, 0.04, Color(0.85, 0.82, 0.76, 1.0), 0.03)
+	s.ball(Vector3(0, 0.15, -0.4), Vector3(0.075, 0.065, 0.08), Color(0.8, 0.42, 0.45, 0.0), 0.02)
+	s.ball(Vector3(0, 0.47, 0.0), Vector3(0.35, 0.16, 0.34), cap, 0.02)
+	s.ball(Vector3(0, 0.43, -0.32), Vector3(0.25, 0.035, 0.2), cap.darkened(0.3), 0.02)
+	s.carve(Vector3(0, -0.07, -0.33), Vector3(0.16, 0.05, 0.12), RAW.darkened(0.4), 0.02)
+	s.carve(Vector3(0, 0.27, -0.34), Vector3(0.15, 0.135, 0.09), Color(0.3, 0.22, 0.3, 0.0), 0.03)
+
+
+func _brute_arm(s: Sculptor, side: float) -> void:
+	var skin := Color(0.62, 0.55, 0.62, 0.0)
+	var wrist := Vector3(side * 0.1, -1.0, -0.14)
+	s.limb(Vector3.ZERO, Vector3(side * 0.14, -0.5, 0.05), 0.2, 0.15, Color(0.3, 0.27, 0.36, 1.0), 0.06)
+	s.limb(Vector3(side * 0.14, -0.5, 0.05), wrist, 0.17, 0.12, skin, 0.05)
+	s.ball(wrist + Vector3(0, -0.12, -0.03), Vector3(0.15, 0.16, 0.13), Color(0.95, 0.8, 0.15, 0.0), 0.04)
+	for finger: int in 3:
+		s.limb(wrist + Vector3((finger - 1) * 0.09, -0.2, -0.08), wrist + Vector3((finger - 1) * 0.08, -0.26, -0.18), 0.05, 0.045, Color(0.95, 0.8, 0.15, 0.0), 0.02)
+
+
+func _brute_leg(s: Sculptor) -> void:
+	s.limb(Vector3.ZERO, Vector3(0, -0.55, -0.02), 0.25, 0.17, Color(0.2, 0.26, 0.36, 0.0), 0.05)
+	s.ball(Vector3(0, -0.72, -0.1), Vector3(0.2, 0.13, 0.31), Color(0.12, 0.1, 0.1, 0.0), 0.05)
 
 
 func _hunter_body(s: Sculptor) -> void:
