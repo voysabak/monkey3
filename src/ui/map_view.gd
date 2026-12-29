@@ -55,6 +55,12 @@ func _draw() -> void:
 		draw_rect(Rect2(_origin() + (Vector2(cell) + Vector2.ONE * 0.12) * unit, Vector2.ONE * unit * 0.76), Color(0, 0, 0, 0.45))
 	for vent: Array in LevelInfo.VENTS:
 		draw_dashed_line(_to_map(LevelInfo.to_world(vent[0] as Vector2i)), _to_map(LevelInfo.to_world(vent[1] as Vector2i)), Color(UiKit.ROUTE, 0.5), 3.0, 9.0)
+	for index: int in LevelInfo.TRAPS.size():
+		draw_arc(_to_map(TrapService.center(index)), unit * 1.2, 0, TAU, 24, Color(1.0, 0.78, 0.1), 3.0, true)
+		draw_line(_to_map(TrapService.center(index)), _to_map(TrapService.lever(index)), Color(1.0, 0.78, 0.1, 0.5), 2.0)
+		draw_circle(_to_map(TrapService.lever(index)), unit * 0.25, Color(1.0, 0.3, 0.15))
+	for cell: Vector2i in LevelInfo.BOXES:
+		draw_rect(Rect2(_to_map(LevelInfo.to_world(cell)) - Vector2.ONE * unit * 0.3, Vector2.ONE * unit * 0.6), Color(0.8, 0.6, 0.35))
 	for cell: Vector2i in LevelInfo.PERCHES:
 		draw_circle(_to_map(LevelInfo.to_world(cell)), unit * 0.22, UiKit.ROUTE)
 	for id: StringName in LevelInfo.ROOMS:
@@ -71,4 +77,4 @@ func _draw() -> void:
 		var side: Vector2 = ahead.orthogonal()
 		draw_colored_polygon(PackedVector2Array([spot + ahead * 14, spot - ahead * 9 + side * 9, spot - ahead * 9 - side * 9]),
 				Types.ROLE_COLORS[player.role])
-	draw_string(font, Vector2(40, size.y - 28), "Клик — поставить зелёную метку     M — закрыть     Точки — куда залезть, пунктир — вентиляция", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.DIM)
+	draw_string(font, Vector2(40, size.y - 28), "Клик — поставить зелёную метку     M — закрыть     Точки — куда залезть, пунктир — вентиляция, круги — ловушки, квадраты — коробки", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiKit.DIM)

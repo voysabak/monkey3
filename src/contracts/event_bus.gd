@@ -39,6 +39,10 @@ signal swarm_cleared(point: Vector3)
 signal player_climbed(role: Types.Role, up: bool)
 ## Немая обокрала монстра: teeth — челюсть Чихуна, banana — банан Охотника.
 signal monster_robbed(id: int, what: StringName)
+signal trap_pulled(index: int, by: Types.Role)
+signal trap_fired(index: int)
+## Большому монстру обычный удар нипочём.
+signal brute_shrugged(id: int)
 signal weapon_taken(role: Types.Role, kind: StringName)
 signal weapon_thrown(role: Types.Role, kind: StringName)
 ## Попадание или удар об пол (kind = floor).

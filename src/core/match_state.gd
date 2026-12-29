@@ -25,7 +25,7 @@ func _init(session: Session) -> void:
 		if stage() == &"boss":
 			_finish_hunt(point))
 	EventBus.swarm_cleared.connect(func(point: Vector3) -> void:
-		if stage() == &"swarm":
+		if stage() != &"boss":
 			_finish_hunt(point))
 	session.votes.decided.connect(_on_vote_decided)
 
@@ -43,6 +43,8 @@ func _begin_hunt() -> void:
 	_session.armory.restock()
 	if stage() == &"swarm":
 		_session.spawn_swarm(rules.swarm)
+	elif stage() == &"brute":
+		_session.spawn_brute()
 	else:
 		_session.spawn_hunter(kills + 1)
 	_session.spawn_escort(escorts[mini(kills, escorts.size() - 1)])

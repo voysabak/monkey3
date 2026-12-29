@@ -95,6 +95,10 @@ func is_alive() -> bool:
 	return state != State.DEAD
 
 
+func is_hunting(role: Types.Role) -> bool:
+	return role == target and is_fighting()
+
+
 func is_fighting() -> bool:
 	return state in [State.CHASE, State.WINDUP, State.STAGGER, State.CHARGE]
 
@@ -301,7 +305,7 @@ func _chase(delta: float) -> void:
 	if session.sees(global_position, player):
 		_last_seen_at = session.clock
 		_last_seen_point = player.global_position
-	elif session.clock - _last_seen_at < 1.5 and not player.climber.is_up():
+	elif session.clock - _last_seen_at < 1.5 and not player.climber.is_safe():
 		# Короткое время помнит, куда свернула цель.
 		_last_seen_point = player.global_position
 	elif session.clock - _last_seen_at > data.forget_after:

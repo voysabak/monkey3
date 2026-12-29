@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TrapBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/trap_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"current"
+title = "пустить ток"
+damage = 200
+radius = 3.0
+delay = 0.25
+stun = 2.0
+recharge = 18.0
+knock = 6.0

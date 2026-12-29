@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _cracks()
 	await _critters()
 	await _weapons()
+	await _brute()
 	get_tree().quit()
 
 
@@ -120,6 +121,26 @@ func _weapons() -> void:
 		lying.transform = HeldWeapon.rest_pose(kinds[index])
 		lying.position += Vector3((index - 2.5) * 1.2, 0, 58.8)
 	await _shot("weapons", Vector3(0, 1.7, 54.8), Vector3(0, 0.6, 60))
+
+
+func _brute() -> void:
+	_session.spawn_brute()
+	var brute: Brute = _session.brute()
+	for index: int in 3:
+		brute.state = [Brute.State.PATROL, Brute.State.WINDUP, Brute.State.STUN][index] as Brute.State
+		brute.windup_progress = 1.0 if index == 1 else 0.0
+		brute.stun_kind = &""
+		var model: BruteModel = BruteModel.create(brute)
+		add_child(model)
+		model.position = Vector3((index - 1) * 2.4, 0, 80)
+		model.rotation.y = 0.35 if index < 2 else PI - 0.5
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if index == 2:
+			brute.stun_kind = &"frost"
+			await get_tree().process_frame
+		model.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot("brute", Vector3(0.6, 1.9, 74.4), Vector3(0, 1.35, 80))
 
 
 func _shot(title: String, from: Vector3, to: Vector3) -> void:

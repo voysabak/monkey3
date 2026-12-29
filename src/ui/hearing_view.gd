@@ -18,6 +18,8 @@ class HeardSound:
 	var point: Vector3
 	var born: float
 	var strength: float
+	## Тяжёлый: от него прячутся.
+	var big: bool
 
 
 var session: Session
@@ -46,12 +48,14 @@ func setup(new_session: Session, new_player: Player) -> void:
 func _on_noise(source: StringName, point: Vector3, loudness: float) -> void:
 	if source == StringName(str(player.role)) or loudness <= 0.0:
 		return
-	var strength: float = loudness * (1.0 - player.global_position.distance_to(point) / HEARING.get(source, 14.0))
+	var big: bool = source == &"hunter" or source.begins_with("m") and loudness >= 1.0
+	var strength: float = loudness * (1.0 - player.global_position.distance_to(point) / HEARING.get(source, 24.0 if big else 14.0))
 	if strength <= 0.0:
 		return
 	var noise := HeardSound.new()
 	noise.point = point
 	noise.born = session.clock
+	noise.big = big
 	noise.strength = clampf(strength + 0.25, 0.0, 1.0)
 	_noises[source] = noise
 
@@ -88,11 +92,13 @@ func _draw_noises() -> void:
 		elif source == &"loot":
 			color = Color(1.0, 0.8, 0.25)
 		elif source.begins_with("m"):
-			color = Color(1.0, 0.55, 0.15)
+			color = Color(1.0, 0.22, 0.12) if noise.big else Color(1.0, 0.55, 0.15)
+		elif source in [&"thing", &"lever"]:
+			color = Color(0.75, 0.8, 0.85)
 		elif source != &"hunter":
 			color = Types.ROLE_COLORS[int(String(source)) as Types.Role]
 		var angle: float = screen_angle(noise.point)
-		var monster: bool = source == &"hunter"
+		var monster: bool = noise.big
 		var half: float = (0.5 if monster else 0.16) * (0.6 + noise.strength * 0.4)
 		var width: float = (10.0 + 22.0 * noise.strength) if monster else 7.0
 		draw_arc(size * 0.5, RADIUS + (1.0 - fade) * 26.0, angle - half, angle + half, 24,

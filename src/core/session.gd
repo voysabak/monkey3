@@ -30,6 +30,7 @@ var loot_id: int = 0
 var loot_position: Vector3
 var abilities: AbilityService
 var armory: Armory
+var traps: TrapService
 ## До этого времени свет погашен монстром.
 var lights_out_until: float = -1.0
 ## Сколько попаданий слепой осталось, чтобы вернуть свет.
@@ -43,6 +44,7 @@ func setup() -> void:
 	lure = Lure.new(self)
 	abilities = AbilityService.new(self)
 	armory = Armory.new(self)
+	traps = TrapService.new(self)
 	match_state = MatchState.new(self)
 	EventBus.track_left.connect(func(point: Vector3, _direction: Vector3, _age: float) -> void: last_track = point)
 	EventBus.critter_died.connect(_on_critter_died)
@@ -116,7 +118,7 @@ func critters_left() -> int:
 
 ## Видит ли монстр обезьяну из этой точки. Кто наверху или в трубе, того не видно.
 func sees(from: Vector3, player: Player, radius: float = 0.0) -> bool:
-	return not player.climber.is_up() and level.has_line(from, player.global_position, radius)
+	return not player.climber.is_safe() and level.has_line(from, player.global_position, radius)
 
 
 ## Кого немая может обокрасть прямо сейчас: рядом, с карманами и не смотрит на неё.
@@ -181,6 +183,25 @@ func spawn_escort(count: int) -> void:
 		_spawn_critter(&"whisper", (hunter.global_position if hunter != null else level.room_center(LevelInfo.HUB)) + Vector3(3.0 - index * 6.0, 0, 2.0))
 
 
+## Завхоз начинает обход с дальней от обезьян комнаты.
+func spawn_brute() -> void:
+	var brute := Brute.new()
+	_next_id += 1
+	var room: StringName = LevelInfo.REACTOR if level.room_at(players[Types.Role.MUTE].global_position) != LevelInfo.REACTOR else LevelInfo.STORAGE
+	brute.setup(self, _next_id, level.room_center(room))
+	others.append(brute)
+	add_child(brute)
+	EventBus.monster_spawned.emit(brute)
+	_old_tracks(brute.global_position)
+
+
+func brute() -> Brute:
+	for monster: Monster in others:
+		if monster is Brute and monster.is_alive():
+			return monster as Brute
+	return null
+
+
 func _spawn_critter(kind: StringName, point: Vector3) -> void:
 	var critter := Critter.new()
 	_next_id += 1
@@ -199,7 +220,7 @@ func scatter() -> void:
 
 
 func _on_critter_died(_id: int, kind: StringName, point: Vector3) -> void:
-	if kind != &"fled" and match_state.phase == Types.Phase.HUNT and critters_left() == 0:
+	if kind != &"fled" and match_state.phase == Types.Phase.HUNT and (kind == &"caretaker" or match_state.stage() == &"swarm" and critters_left() == 0):
 		EventBus.swarm_cleared.emit(point)
 
 
@@ -241,6 +262,10 @@ func request_attack(role: Types.Role) -> bool:
 
 func request_take(role: Types.Role) -> bool:
 	return _can_act() and armory.take(role)
+
+
+func request_trap(role: Types.Role) -> bool:
+	return _can_act() and traps.pull(role)
 
 
 func request_throw(role: Types.Role) -> bool:
@@ -337,4 +362,5 @@ func _physics_process(delta: float) -> void:
 	markers.update()
 	abilities.update(delta)
 	armory.update(delta)
+	traps.update()
 	match_state.update(delta)

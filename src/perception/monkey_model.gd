@@ -129,6 +129,7 @@ func _limb(point: Vector3, id: String) -> Node3D:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_body.visible = not (_player.climber.is_boxed() and _player.climber.place == Climber.Place.BOX)
 	# Моргает, качает головой и косится на монстра.
 	if _time > _blink_at:
 		_blink_at = _time + (0.25 if randf() < 0.2 else randf_range(1.8, 4.5))

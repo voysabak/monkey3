@@ -18,6 +18,7 @@ var _next_growl: float = 0.0
 var _next_cymbal: float = 0.0
 var _next_heart: float = 0.0
 var _next_loot: float = 0.0
+var _next_tick: float = 0.0
 var _was_fighting: bool = false
 var _next_beep: Dictionary[Types.MarkerKind, float] = {}
 
@@ -76,6 +77,10 @@ func _connect_events() -> void:
 	EventBus.weapon_broken.connect(func(kind: StringName, point: Vector3) -> void: _play(&"shatter" if kind == &"flask" else &"crack", point, 4.0))
 	EventBus.foam_sprayed.connect(func(role: Types.Role) -> void: _at_player(&"foam", role))
 	EventBus.weapon_thrown.connect(func(role: Types.Role, _kind: StringName) -> void: _at_player(&"swing", role))
+	EventBus.trap_fired.connect(func(index: int) -> void:
+		var kind: StringName = LevelInfo.TRAPS[index][0]
+		_play({&"crane": &"crash", &"current": &"zap", &"frost": &"foam"}[kind] as StringName, TrapService.center(index), 7.0)
+		EventBus.noise_made.emit(&"thing", TrapService.center(index), 2.0))
 	EventBus.monster_robbed.connect(func(id: int, _what: StringName) -> void: _at_critter(&"squeak", id, 2.0))
 	EventBus.critter_noticed.connect(func(id: int) -> void: _at_critter(&"squeak", id, 0.0))
 	EventBus.critter_windup.connect(func(id: int, _target: Types.Role, _seconds: float) -> void: _at_critter(&"sniff", id, 2.0))
@@ -119,6 +124,9 @@ func _physics_process(_delta: float) -> void:
 	for monster: Monster in _session.monsters():
 		if monster is Critter:
 			_patter(monster as Critter)
+		elif monster is Brute:
+			_trudge(monster as Brute)
+	_tick_levers()
 	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
 	_toggle(_loot, _session.has_loot())
 	if _session.has_loot() and _session.clock >= _next_loot:
@@ -132,6 +140,29 @@ func _physics_process(_delta: float) -> void:
 		if _session.markers.is_active(kind) and _session.clock >= _next_beep.get(kind, 0.0):
 			_next_beep[kind] = _session.clock + (0.9 if kind == Types.MarkerKind.ROUTE else 0.5)
 			_play(&"route" if kind == Types.MarkerKind.ROUTE else &"combat", _session.markers.positions[kind], 2.0)
+
+
+## Тяжёлые шаги и звон ключей.
+func _trudge(brute: Brute) -> void:
+	_steps[brute] = _steps.get(brute, 0.0) + brute.velocity.length() * get_physics_process_delta_time()
+	if _steps[brute] < 1.9:
+		return
+	_steps[brute] = 0.0
+	_play(&"stomp", brute.global_position, 2.0)
+	_play(&"keys", brute.global_position, -4.0)
+	EventBus.noise_made.emit(brute.noise_name(), brute.global_position, 1.0)
+
+
+## Рычаг тихо щёлкает: по щелчкам его находит слепая.
+func _tick_levers() -> void:
+	if _session.clock < _next_tick or _human != Types.Role.BLIND:
+		return
+	_next_tick = _session.clock + 1.6
+	for index: int in LevelInfo.TRAPS.size():
+		var spot: Vector3 = TrapService.lever(index)
+		if _session.traps.is_ready(index) and spot.distance_to(_session.players[_human].global_position) < 14.0:
+			_play(&"route", spot, -6.0)
+			EventBus.noise_made.emit(&"lever", spot, 0.4)
 
 
 ## Топот мелких. Тихоня беззвучна: её шаг выдаёт только дрожь пола.

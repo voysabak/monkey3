@@ -126,6 +126,10 @@ func _physics_process(delta: float) -> void:
 		_last_track = global_position
 
 
+func is_hunting(role: Types.Role) -> bool:
+	return role == target and state in [State.HUNT, State.WINDUP, State.REST]
+
+
 func can_be_robbed() -> bool:
 	return not unseen and not toothless
 

@@ -75,6 +75,23 @@ static func build(kind: StringName) -> Node3D:
 			# Яичница прилипла навсегда.
 			Furniture.ball(root, Vector3(0.24, 0.22, 0.025), Vector3(0.01, 0.5, -0.045), Furniture.paint(Color(0.97, 0.96, 0.9), 0.5))
 			Furniture.ball(root, Vector3(0.09, 0.09, 0.06), Vector3(0.03, 0.51, -0.055), Furniture.paint(Color(1.0, 0.7, 0.05), 0.3))
+		&"badge":
+			Furniture.box(root, Vector3(0.24, 0.32, 0.02), Vector3(0, 0.2, 0), Furniture.paint(Color(0.96, 0.95, 0.88), 0.5, 0.25))
+			Furniture.box(root, Vector3(0.24, 0.07, 0.024), Vector3(0, 0.33, 0), Furniture.paint(Color(0.9, 0.45, 0.05), 0.4, 0.4))
+			for side: float in [-1.0, 1.0]:
+				var strap: MeshInstance3D = Furniture.box(root, Vector3(0.02, 0.3, 0.01), Vector3(side * 0.05, 0.5, 0), Furniture.paint(Color(0.1, 0.3, 0.7), 0.7))
+				strap.rotation.z = side * 0.3
+			for side: float in [-1.0, 1.0]:
+				var words := Label3D.new()
+				words.text = "ЗАВХОЗ\nбез меня —\nникак"
+				words.font_size = 40
+				words.outline_size = 0
+				words.pixel_size = 0.0011
+				words.modulate = Color(0.1, 0.1, 0.12)
+				words.position = Vector3(0, 0.17, side * 0.013)
+				words.rotation.y = 0.0 if side > 0.0 else PI
+				words.double_sided = false
+				root.add_child(words)
 		&"plunger":
 			Furniture.tube(root, 0.02, 0.02, 0.7, Vector3(0, 0.2, 0), wood)
 			var rubber: Material = Furniture.paint(Color(0.75, 0.12, 0.1), 0.45)

@@ -61,6 +61,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	session.add_child(AbilityEffects.create(session))
 	session.add_child(LooseProps.create(session))
 	session.add_child(WeaponEffects.create(session))
+	session.add_child(TrapEffects.create(session))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
@@ -203,10 +204,16 @@ func _update_dread(delta: float) -> void:
 
 
 func _show_monster(monster: Monster) -> void:
-	var model: Node3D = HunterModel.create(monster as Hunter) if monster is Hunter else CritterModel.create(monster as Critter)
+	var model: Node3D
+	if monster is Hunter:
+		model = HunterModel.create(monster as Hunter)
+	elif monster is Brute:
+		model = BruteModel.create(monster as Brute)
+	else:
+		model = CritterModel.create(monster as Critter)
 	monster.add_child(model)
 	if human_role == Types.Role.BLIND and not monster.quiet:
-		Silhouette.attach(session, model, monster.noise_name(), Color(1.0, 0.22, 0.12) if monster is Hunter else Color(1.0, 0.55, 0.15))
+		Silhouette.attach(session, model, monster.noise_name(), Color(1.0, 0.22, 0.12) if not monster is Critter else Color(1.0, 0.55, 0.15))
 
 
 func _process(delta: float) -> void:

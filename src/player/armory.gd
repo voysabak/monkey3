@@ -41,6 +41,11 @@ static func info(kind: StringName) -> WeaponBalance:
 
 ## Перед каждой охотой сломанное появляется на своих местах.
 func restock() -> void:
+	# Бейдж без хозяина никому не нужен.
+	items = items.filter(func(item: Item) -> bool: return item.kind != &"badge")
+	for role: Types.Role in held.keys():
+		if held[role].kind == &"badge":
+			held.erase(role)
 	for index: int in LevelInfo.WEAPONS.size():
 		var taken: bool = items.any(func(item: Item) -> bool: return item.spot == index) \
 				or held.values().any(func(item: Item) -> bool: return item.spot == index)
@@ -80,6 +85,15 @@ func take(role: Types.Role) -> bool:
 	item.by = role
 	EventBus.weapon_taken.emit(role, item.kind)
 	return true
+
+
+## Кладёт предмет прямо в лапу.
+func give(role: Types.Role, kind: StringName) -> void:
+	drop(role)
+	var item: Item = spawn(kind, _session.players[role].global_position)
+	items.erase(item)
+	item.by = role
+	held[role] = item
 
 
 func drop(role: Types.Role) -> void:
@@ -158,9 +172,9 @@ func _fly(item: Item, delta: float) -> void:
 	item.velocity.y -= GRAVITY * delta
 	var next: Vector3 = item.position + item.velocity * delta
 	for monster: Monster in _session.monsters():
-		var big: bool = monster is Hunter
+		var big: bool = not monster is Critter
 		var flat := Vector2(next.x - monster.global_position.x, next.z - monster.global_position.z)
-		if flat.length() < (1.2 if big else 0.8) and next.y < (2.9 if big else 1.4):
+		if item.kind != &"badge" and flat.length() < (1.2 if big else 0.8) and next.y < (2.9 if big else 1.4):
 			_hit(item, monster)
 			return
 	if _blocked(next):
