@@ -15,6 +15,7 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var level: LevelInfo = LevelInfo.new()
 var stats: RoleStats = RoleStats.new()
 var votes: VoteService = VoteService.new(rng)
+var final_vote: FinalVote = FinalVote.new()
 var notes: NoteService = NoteService.new()
 var markers: MarkerService
 var lure: Lure
@@ -351,8 +352,17 @@ func request_vote(role: Types.Role, choice: Types.Role) -> bool:
 	return match_state.phase == Types.Phase.VOTING and votes.cast(role, choice)
 
 
+func request_ending(role: Types.Role, ending: Types.Ending) -> bool:
+	return match_state.phase == Types.Phase.CHOICE and final_vote.cast(role, ending)
+
+
+## Разлом висит в шлюзе и загораживает выход.
+func rift_point() -> Vector3:
+	return level.room_center(LevelInfo.AIRLOCK) + Vector3(0, 1.7, 5.0)
+
+
 func _can_act() -> bool:
-	return is_running() and match_state.phase != Types.Phase.VOTING
+	return is_running() and match_state.phase not in [Types.Phase.VOTING, Types.Phase.CHOICE]
 
 
 func _physics_process(delta: float) -> void:

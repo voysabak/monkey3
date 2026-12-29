@@ -5,6 +5,9 @@ extends Node3D
 signal finished_to_menu
 signal retry
 
+## Сколько секунд смотреть, что стало с разломом, до экрана финала.
+const ENDING_SECONDS: float = 2.4
+
 var session: Session = Session.new()
 var human_role: Types.Role
 var bots: Array[BotBrain] = []
@@ -15,6 +18,7 @@ var hearing: HearingView
 var notes: NotesPanel
 var vote: VotePanel
 var message: MessagePanel
+var choice: ChoicePanel
 var _settings: Environment
 var _ambient: float = 0.2
 var _film: ShaderMaterial
@@ -62,6 +66,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	session.add_child(LooseProps.create(session))
 	session.add_child(WeaponEffects.create(session))
 	session.add_child(TrapEffects.create(session))
+	session.add_child(RiftModel.create(session, role == Types.Role.BLIND))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
@@ -100,11 +105,12 @@ func _setup_human() -> void:
 	map = MapView.new()
 	notes = NotesPanel.new()
 	vote = VotePanel.new()
+	choice = ChoicePanel.new()
 	message = MessagePanel.new()
 	message.visible = false
 	hearing = HearingView.new()
 	hearing.process_mode = Node.PROCESS_MODE_PAUSABLE
-	for screen: Control in [hearing, hud, map, vote, notes, message]:
+	for screen: Control in [hearing, hud, map, vote, choice, notes, message]:
 		layer.add_child(screen)
 	hud.setup(session, human)
 	var lore := LorePanel.new()
@@ -116,6 +122,7 @@ func _setup_human() -> void:
 	map.setup(session)
 	notes.setup(session, human_role)
 	vote.setup(session, human_role)
+	choice.setup(session, human_role)
 	map.closed.connect(_close_screens)
 	notes.closed.connect(_close_screens)
 	message.resume_requested.connect(_resume)
@@ -130,7 +137,7 @@ func _setup_human() -> void:
 
 
 func _toggle_map() -> void:
-	if human_role != Types.Role.MUTE or notes.visible or vote.visible:
+	if human_role != Types.Role.MUTE or notes.visible or vote.visible or choice.visible:
 		return
 	map.visible = not map.visible
 	_refresh_mouse()
@@ -165,7 +172,7 @@ func _close_screens() -> void:
 
 
 func _refresh_mouse() -> void:
-	var open: bool = map.visible or notes.visible or vote.visible or message.visible
+	var open: bool = map.visible or notes.visible or vote.visible or choice.visible or message.visible
 	human.ui_open = open
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
 
@@ -174,14 +181,29 @@ func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
 	if human == null:
 		return
 	vote.visible = false
+	choice.visible = false
 	if to == Types.Phase.VOTING:
 		map.visible = false
 		notes.visible = false
 		vote.open()
+	elif to == Types.Phase.CHOICE:
+		map.visible = false
+		notes.visible = false
+		human.player.look_toward(session.rift_point())
+		human.player.pitch = 0.0
+		choice.visible = true
 	elif to == Types.Phase.RESULT:
 		map.visible = false
 		notes.visible = false
-		message.show_result(session)
+		if session.match_state.ending == Types.Ending.NONE:
+			_show_result()
+		else:
+			get_tree().create_timer(ENDING_SECONDS, false).timeout.connect(_show_result)
+	_refresh_mouse()
+
+
+func _show_result() -> void:
+	message.show_result(session, human_role)
 	_refresh_mouse()
 
 

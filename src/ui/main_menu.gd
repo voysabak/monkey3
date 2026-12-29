@@ -27,7 +27,7 @@ func _ready() -> void:
 	var content: VBoxContainer = UiKit.column(center, 12)
 	var title: Label = UiKit.label(content, "THREE MONKEYS", 54)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.label(content, "Убейте трёх монстров, поделите добычу и вернитесь в шлюз втроём", 21, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.label(content, "Разлом забрал у вас зрение, слух и голос. Пройдите лабораторию втроём и решите, что с ним делать", 21, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var line: HBoxContainer = UiKit.row(content, 20)
 	for role: Types.Role in Types.PLAYABLE_ROLES:
 		_card(line, role)

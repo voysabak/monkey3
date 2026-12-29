@@ -58,14 +58,32 @@ func show_pause(role: Types.Role) -> void:
 	UiKit.button(content, "В меню", func() -> void: menu_requested.emit())
 
 
-func show_result(session: Session) -> void:
+func show_result(session: Session, role: Types.Role) -> void:
 	var state: MatchState = session.match_state
+	if state.ending != Types.Ending.NONE:
+		_show_ending(session, role)
+		return
 	var content: VBoxContainer = _reset()
 	UiKit.label(content, "Победа" if state.victory else "Поражение", 46,
 			UiKit.ROUTE if state.victory else UiKit.COMBAT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(content, Hud.REASONS[state.end_reason], 22).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(content, "Пройдено охот: %d из %d\nЗдоровье отряда: %d из %d\nОсталось времени: %d с" % [
 		state.kills, state.stages.size(), state.team_health, state.rules.team_health, int(state.time_left)], 20)
+	UiKit.button(content, "Ещё раз", func() -> void: retry_requested.emit())
+	UiKit.button(content, "Выбрать другую роль", func() -> void: menu_requested.emit())
+
+
+func _show_ending(session: Session, role: Types.Role) -> void:
+	var ending: Types.Ending = session.match_state.ending
+	var content: VBoxContainer = _reset()
+	content.custom_minimum_size.x = 760
+	UiKit.label(content, Lore.ENDING_TITLES[ending], 44, Color(0.85, 0.6, 1.0) if ending == Types.Ending.RESTORE else UiKit.ROUTE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for text: String in [Lore.ENDING_OWN[ending][role] as String, Lore.ENDING_TEXTS[ending]]:
+		var item: Label = UiKit.label(content, text, 22, Types.ROLE_COLORS[role] if text != Lore.ENDING_TEXTS[ending] else UiKit.INK)
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var count: String = "Все три голоса совпали." if session.final_vote.unanimous else "Голоса: 2 против 1. Кто был против — выясняйте сами."
+	UiKit.label(content, "%s\nЗдоровье отряда: %d из %d" % [count, session.match_state.team_health, session.match_state.rules.team_health], 18, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.button(content, "Ещё раз", func() -> void: retry_requested.emit())
 	UiKit.button(content, "Выбрать другую роль", func() -> void: menu_requested.emit())
 
