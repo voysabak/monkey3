@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 func _apply() -> void:
 	visible = _open > 0.0
 	_material.set_shader_parameter("open", _open)
-	scale = Vector3.ONE * (0.7 + _open * 0.8)
+	scale = Vector3.ONE * (0.75 + _open * 0.27)
 	_light.light_energy = _open * 7.0
 	var time: float = Time.get_ticks_msec() * 0.001
 	for index: int in _shards.size():

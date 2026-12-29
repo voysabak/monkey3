@@ -204,7 +204,7 @@ func _tricks(session: Session, me: Player) -> void:
 
 
 func _rooms(session: Session, me: Player) -> void:
-	session.hunter.receive_hit(Types.Role.BLIND, 5000)
+	TestWorld.kill_hunter(session)
 	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))
 	await _wait(0.3)
 	me.look_toward(session.loot_position)
