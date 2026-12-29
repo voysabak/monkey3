@@ -33,6 +33,10 @@ func _ready() -> void:
 		await _wait(0.5)
 		await _rooms(session, me)
 		return
+	if _part == "tricks":
+		_game._resume()
+		await _tricks(session, me)
+		return
 	await _wait(0.3)
 	await _shot("briefing")
 	_game._resume()
@@ -102,6 +106,42 @@ func _ready() -> void:
 
 
 ## Добыча, голосование, залы, документы и итог.
+## Лазание и кража глазами немой.
+func _tricks(session: Session, me: Player) -> void:
+	me.global_position = LevelInfo.to_world(Vector2i(3, 6))
+	me.look_toward(LevelInfo.to_world(Vector2i(3, 3)))
+	me.pitch = -0.2
+	await _wait(0.5)
+	await _shot("perch-marks")
+	me.global_position = LevelInfo.to_world(Vector2i(3, 4))
+	session.request_climb(_role)
+	await _wait(0.8)
+	me.look_toward(session.level.room_center(LevelInfo.ARCHIVE))
+	me.pitch = -0.4
+	await _wait(0.3)
+	await _shot("perch")
+	session.request_climb(_role)
+	await _wait(0.8)
+	me.global_position = LevelInfo.to_world(Vector2i(6, 6))
+	me.look_toward(LevelInfo.to_world(Vector2i(8, 7)))
+	me.pitch = 0.5
+	await _wait(0.4)
+	await _shot("hatch")
+	me.global_position = LevelInfo.to_world(Vector2i(8, 7))
+	me.pitch = 0.0
+	session.request_climb(_role)
+	await _wait(1.0)
+	await _shot("vent")
+	me.climber.place = Climber.Place.FLOOR
+	var hunter: Hunter = session.hunter
+	hunter.stun(&"dance", 9.0)
+	me.global_position = hunter.global_position - hunter.facing() * 2.0
+	me.look_toward(hunter.global_position)
+	await _wait(0.4)
+	await _shot("steal")
+	get_tree().quit()
+
+
 func _rooms(session: Session, me: Player) -> void:
 	session.hunter.receive_hit(Types.Role.BLIND, 5000)
 	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))

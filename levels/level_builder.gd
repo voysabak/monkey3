@@ -32,7 +32,7 @@ static func build(level: LevelInfo) -> Node3D:
 	return root
 
 
-## Зелёные отпечатки лап на полу: здесь немая может залезть.
+## Жёлтые отпечатки лап на полу: здесь немая может залезть.
 static func _climb_marks(root: Node3D, level: LevelInfo) -> void:
 	for cell: Vector2i in LevelInfo.PERCHES:
 		for side: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -74,7 +74,7 @@ static func _vent(root: Node3D, index: int) -> void:
 		var z: float = (float(rib) / (ribs - 1) - 0.5) * length
 		for side: float in [-1.0, 1.0]:
 			Dressing.piece(holder, Vector3(0.06, 1.3, 0.12), Vector3(side * 0.7, 0.65, z), Surfaces.of("rust", 1.0))
-		if rib % 4 == 2:
+		if rib % 4 == 1:
 			var lamp := OmniLight3D.new()
 			lamp.position = Vector3(0, 1.15, z)
 			lamp.light_color = Types.ROLE_COLORS[Types.Role.MUTE].lerp(Color.WHITE, 0.4)
