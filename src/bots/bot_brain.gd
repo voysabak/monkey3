@@ -22,7 +22,6 @@ var _swing_at: float = 0.0
 var _loot_since: float = -1.0
 var _fight_since: float = -1.0
 var _vote_at: float = -1.0
-var _vote_round: int = 0
 var _order: Types.Command = Types.Command.ATTACK
 var _command_until: float = -1.0
 var _swing_ordered_until: float = -1.0
@@ -448,7 +447,7 @@ func _on_gesture(gesture: Types.Gesture) -> void:
 func _on_phase_changed(_from: Types.Phase, to: Types.Phase) -> void:
 	_holding = false
 	_loot_since = -1.0
-	_vote_round = 0
+	_vote_at = -1.0
 	_dodge_at = INF
 
 
@@ -457,18 +456,14 @@ func _vote() -> void:
 	if session.votes.has_voted(player.role):
 		return
 	if human != Types.Role.NONE and not session.votes.has_voted(human):
-		_vote_round = 0
 		return
-	if _vote_round != session.votes.round_number:
-		_vote_round = session.votes.round_number
+	if _vote_at < 0.0:
 		_vote_at = session.clock + session.rng.randf_range(0.6, 1.8)
 	if session.clock < _vote_at:
 		return
 	var choice: Types.Role = _weakest_role()
 	if human != Types.Role.NONE and _is_first_bot():
 		choice = session.votes.choice_of(human)
-	elif human == Types.Role.NONE and _vote_round > 1:
-		choice = Types.Role.BLIND
 	session.request_vote(player.role, choice)
 
 

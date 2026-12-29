@@ -10,7 +10,7 @@ var clock: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var level: LevelInfo = LevelInfo.new()
 var stats: RoleStats = RoleStats.new()
-var votes: VoteService = VoteService.new()
+var votes: VoteService = VoteService.new(rng)
 var notes: NoteService = NoteService.new()
 var markers: MarkerService
 var lure: Lure

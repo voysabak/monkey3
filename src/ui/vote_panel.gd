@@ -45,4 +45,4 @@ func _process(_delta: float) -> void:
 	var parts: PackedStringArray = PackedStringArray()
 	for role: Types.Role in Types.PLAYABLE_ROLES:
 		parts.append("%s: %s" % [Types.ROLE_NAMES[role], "решила" if _session.votes.has_voted(role) else "думает"])
-	_status.text = ("Раунд %d.  " % _session.votes.round_number) + "     ".join(parts)
+	_status.text = "     ".join(parts) + "\nМожно и за себя. Все за разных — решит жребий"

@@ -108,7 +108,7 @@ stateDiagram-v2
     LOBBY --> HUNT: 3 роли, все готовы
     HUNT --> LOOT: монстр убит
     LOOT --> VOTING: предмет подобран
-    VOTING --> VOTING: три разных голоса
+    VOTING --> VOTING: ждём третий голос
     VOTING --> HUNT: выдано, монстры остались
     VOTING --> EVACUATION: выдано, убиты все 3
     EVACUATION --> RESULT: все трое в шлюзе
