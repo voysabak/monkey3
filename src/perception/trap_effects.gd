@@ -43,7 +43,7 @@ func _build_trap(index: int) -> void:
 		&"crane":
 			var crate := Node3D.new()
 			add_child(crate)
-			crate.position = middle + Vector3.UP * 3.3
+			crate.position = middle + Vector3.UP * 3.5
 			_crates[index] = crate
 			Dressing.piece(crate, Vector3(1.5, 1.2, 1.5), Vector3.ZERO, Surfaces.of("crate", 1.4, Color(0.8, 0.65, 0.5)), layer)
 			for side: float in [-0.6, 0.6]:
@@ -88,15 +88,15 @@ func _build_lever(index: int) -> void:
 	var toward: Vector3 = TrapService.center(index) - spot.position
 	spot.rotation.y = atan2(-toward.x, -toward.z)
 	add_child(spot)
-	Dressing.piece(spot, Vector3(0.36, 1.0, 0.3), Vector3(0, 0.5, 0), Surfaces.of("painted", 0.9, Color(1.0, 0.85, 0.3)), Types.LAYER_WORLD)
-	Dressing.piece(spot, Vector3(0.44, 0.08, 0.38), Vector3(0, 1.02, 0), Surfaces.of("plate", 0.8), Types.LAYER_ACTORS)
+	Dressing.piece(spot, Vector3(0.36, 0.7, 0.3), Vector3(0, 0.35, 0), Surfaces.of("painted", 0.9, Color(1.0, 0.85, 0.3)), Types.LAYER_WORLD)
+	Dressing.piece(spot, Vector3(0.44, 0.08, 0.38), Vector3(0, 0.72, 0), Surfaces.of("plate", 0.8), Types.LAYER_ACTORS)
 	var handle := Node3D.new()
-	handle.position = Vector3(0, 1.04, 0)
+	handle.position = Vector3(0, 0.74, 0)
 	spot.add_child(handle)
-	Furniture.tube(handle, 0.025, 0.025, 0.5, Vector3(0, 0.25, 0), Furniture.paint(Color(0.7, 0.7, 0.74), 0.25, 0.0, 0.8))
-	Furniture.ball(handle, Vector3.ONE * 0.14, Vector3(0, 0.52, 0), Furniture.paint(Color(0.95, 0.1, 0.06), 0.25))
+	Furniture.tube(handle, 0.02, 0.02, 0.34, Vector3(0, 0.17, 0), Furniture.paint(Color(0.7, 0.7, 0.74), 0.25, 0.0, 0.8))
+	Furniture.ball(handle, Vector3.ONE * 0.1, Vector3(0, 0.36, 0), Furniture.paint(Color(0.95, 0.1, 0.06), 0.25))
 	_handles.append(handle)
-	var lamp: MeshInstance3D = Shapes.ball(spot, Vector3.ONE * 0.09, Vector3(0.15, 1.1, 0.12), Color.WHITE)
+	var lamp: MeshInstance3D = Shapes.ball(spot, Vector3.ONE * 0.09, Vector3(0.15, 0.8, 0.12), Color.WHITE)
 	Shapes.glow(lamp, Color.GREEN, 4.0)
 	lamp.layers = Types.LAYER_ACTORS
 	_lamps.append(lamp)
@@ -143,14 +143,14 @@ func _process(_delta: float) -> void:
 	for index: int in _crates:
 		var since: float = _session.clock - _pulled[index]
 		var delay: float = TrapService.info(index).delay
-		var height: float = 3.3
+		var height: float = 3.5
 		if since < delay:
-			height = lerpf(3.3, 0.62, pow(since / delay, 2.0))
+			height = lerpf(3.5, 0.62, pow(since / delay, 2.0))
 		elif since < delay + 2.5:
 			height = 0.62
 		else:
 			# Лебёдка медленно поднимает ящик обратно.
-			height = lerpf(0.62, 3.3, clampf((since - delay - 2.5) / (TrapService.info(index).recharge - delay - 2.5), 0.0, 1.0))
+			height = lerpf(0.62, 3.5, clampf((since - delay - 2.5) / (TrapService.info(index).recharge - delay - 2.5), 0.0, 1.0))
 		_crates[index].position.y = height
 	for index: int in _arcs:
 		var on: bool = _session.clock - _fired[index] < 1.4

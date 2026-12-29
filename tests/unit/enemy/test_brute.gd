@@ -100,7 +100,8 @@ func test_badge_makes_him_leave_the_chase() -> void:
 	check_equal(session.armory.held[M].kind, &"badge", "бейдж в лапе")
 	brute._notice(M)
 	session.armory.held.erase(M)
-	var spot: Vector3 = brute.global_position + Vector3(5, 0, 0)
+	check(session.level.is_walkable(brute.global_position), "стоит на полу")
+	var spot: Vector3 = session.level.nearest_walkable(brute.global_position + Vector3(5, 0, 0))
 	session.armory.spawn(&"badge", spot)
 	TestWorld.hide(session, M)
 	for index: int in 60:

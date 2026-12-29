@@ -141,7 +141,7 @@ func _think(delta: float) -> void:
 		State.PATROL:
 			if _look_around():
 				return
-			if _go(_goal, data.patrol_speed, 0.9, delta):
+			if _go(_goal, data.chase_speed if _badge_waits() else data.patrol_speed, 0.9, delta):
 				if _until == 0.0:
 					_until = session.clock + session.rng.randf_range(1.0, 2.5)
 				elif session.clock >= _until:
@@ -190,7 +190,7 @@ func _look_for_badge() -> void:
 		target = Types.Role.NONE
 		_goal = item.position
 		_until = 0.0
-		if global_position.distance_to(item.position) < 1.3:
+		if global_position.distance_to(item.position) < 1.6:
 			session.armory.items.erase(item)
 			badge_lost = false
 			state = State.FETCH
@@ -212,8 +212,13 @@ func _next_room() -> Vector3:
 	return best
 
 
+## Бейдж лежит где-то на полу: до обезьян ли тут.
+func _badge_waits() -> bool:
+	return badge_lost and session.armory.items.any(func(item: Armory.Item) -> bool: return item.kind == &"badge" and not item.flying)
+
+
 func _look_around() -> bool:
-	if badge_lost and session.armory.items.any(func(item: Armory.Item) -> bool: return item.kind == &"badge"):
+	if _badge_waits():
 		return false
 	for role: Types.Role in session.players:
 		if _spots(session.players[role]):

@@ -234,5 +234,6 @@ func find_path(from: Vector3, to: Vector3) -> Array[Vector3]:
 	for cell: Vector2i in _grid.get_id_path(start, to_cell(finish)):
 		path.append(to_world(cell))
 	if not path.is_empty():
-		path[-1] = finish
+		# Середина последней клетки остаётся: к вещи у самой мебели крупный монстр иначе не подойдёт.
+		path.append(finish)
 	return path
