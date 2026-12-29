@@ -18,7 +18,7 @@ part() {
     fast-models) scene=gallery; args="--part=rooms --fast" ;;
   esac
   local to="$out"; [[ $1 == fast-* ]] && to="$out/fast"
-  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 60 "$cage" -- godot --path . --display-driver wayland \
+  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 90 "$cage" -- godot --path . --display-driver wayland \
     --audio-driver Dummy --resolution 1600x900 "res://tests/visual/$scene.tscn" -- $args --out="$to" >"$out/$1.log" 2>&1 \
     || { echo "FAIL: $1 не завершилась"; return 1; }
 }

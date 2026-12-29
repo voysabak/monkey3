@@ -34,10 +34,11 @@ func test_does_not_see_through_walls() -> void:
 
 func test_health_does_not_grow() -> void:
 	var session: Session = TestWorld.create()
+	var expected: int = (load("res://data/enemies/hunter.tres") as EnemyBalance).max_health
 	for number: int in 3:
-		check_equal(session.hunter.health, 1200, "HP монстра %d" % (number + 1))
 		session.stats.apply_upgrade(Types.Role.BLIND)
-		session.spawn_hunter(number + 2)
+		session.spawn_hunter(number + 1)
+		check_equal(session.hunter.health, expected, "HP монстра %d" % (number + 1))
 	TestWorld.destroy(session)
 
 

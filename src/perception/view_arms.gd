@@ -28,6 +28,11 @@ static func create(player: Player) -> ViewArms:
 	return arms
 
 
+## Матч начинается с паузы и подсказки, а лапы уже должны быть на месте.
+func _ready() -> void:
+	_process(1.0)
+
+
 func _process(delta: float) -> void:
 	_swing = maxf(0.0, _swing - delta * 3.5)
 	var bob: float = sin(Time.get_ticks_msec() * 0.006) * 0.012 * clampf(_player.velocity.length(), 0.3, 4.0)

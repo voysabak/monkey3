@@ -15,7 +15,7 @@
 [resource]
 script = ExtResource("1")
 id = &"hunter"
-max_health = 1200
+max_health = 1600
 attack_damage = 1
 windup_duration = 1.2
 tell_seconds = 2.0

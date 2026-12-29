@@ -16,6 +16,10 @@ static func create() -> Session:
 	# face() ставит игрока за спину монстру; слабое место держим сбоку, чтобы урон был обычным.
 	session.hunter.weak_side = Types.Side.LEFT
 	session.hunter._weak_until = INF
+	# Правила считаются от 1200 здоровья, какой бы баланс ни стоял в data/.
+	session.hunter.data = session.hunter.data.duplicate() as EnemyBalance
+	session.hunter.data.max_health = 1200
+	session.hunter.health = 1200
 	# Броню проверяет test_boss.gd, остальным нужен простой урон.
 	session.hunter.armored = false
 	# Особые атаки проверяются отдельно, чтобы не вмешивались случайно.
