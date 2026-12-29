@@ -20,6 +20,7 @@ static func create(player: Player) -> ViewArms:
 		ring.outer_radius = 0.062
 		var band: MeshInstance3D = Shapes.add(hand, ring, Vector3(0, 0, 0.075), Types.ROLE_COLORS[player.role], Vector3(1, 1.5, 1))
 		band.rotation.x = PI * 0.5
+	HeldWeapon.attach(arms._hands[1], player, "view_arm")
 	Shapes.set_layer(arms, Types.LAYER_ACTORS)
 	EventBus.player_attacked.connect(func(role: Types.Role, _hit: bool) -> void:
 		if role == player.role:
@@ -35,6 +36,9 @@ func _process(delta: float) -> void:
 		var spot := Vector3(side * 0.3, -0.27 + bob * side, -0.5)
 		var turn := Vector3(0.25, side * 0.15, 0)
 		var pose: StringName = &"open"
+		if index == 1 and _player.session.armory.held.has(_player.role):
+			spot = Vector3(0.34, -0.26 + bob, -0.6)
+			pose = &"grip"
 		if index == 1 and _swing > 0.0:
 			var punch: float = sin(_swing * PI)
 			spot += Vector3(-0.22, 0.12, -0.35) * punch

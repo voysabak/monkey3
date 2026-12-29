@@ -97,6 +97,10 @@ func _update_barrel(hunter: Hunter) -> void:
 
 
 func _burst(point: Vector3, color: Color, amount: int, speed: float, spread: float, direction: Vector3, size: float) -> void:
+	burst(self, point, color, amount, speed, spread, direction, size)
+
+
+static func burst(parent: Node3D, point: Vector3, color: Color, amount: int, speed: float, spread: float, direction: Vector3, size: float) -> void:
 	var drops := CPUParticles3D.new()
 	drops.one_shot = true
 	drops.explosiveness = 0.92
@@ -117,7 +121,7 @@ func _burst(point: Vector3, color: Color, amount: int, speed: float, spread: flo
 	drop.material = Furniture.paint(color, 0.1, 0.05 if color.g > 0.5 else 0.0)
 	drops.mesh = drop
 	drops.layers = Types.LAYER_ACTORS
-	add_child(drops)
+	parent.add_child(drops)
 	drops.global_position = point
 	drops.finished.connect(drops.queue_free)
 	drops.emitting = true

@@ -5,9 +5,9 @@ extends Control
 signal announced
 
 const CONTROLS: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E украсть / залезть / взять · N записки",
-	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
-	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · N записки",
+	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E украсть / залезть / взять · T бросить · N записки",
+	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · T бросить · N записки",
+	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · T бросить · N записки",
 }
 const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне   7 следы ведут туда"
 const SHOUTS: String = "1 сейчас ударит!   2 слышу его!   3 ко мне!   4 куда идти?"
@@ -32,6 +32,7 @@ const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 н�
 const STUN_TEXT: Dictionary[StringName, String] = {
 	&"dance": "Монстр танцует! Бейте!", &"slip": "Поскользнулся! Бейте!",
 	&"ears": "Уши попали! Монстр оглушён", &"scream": "Монстра снесло криком!",
+	&"foam": "Монстр в пене!", &"bonk": "БОНК! Прямо в лоб", &"plunger": "Вантуз на морде! Он ничего не видит",
 	&"crash": "Врезался в стену! Бейте, пока оглушён",
 }
 const REASONS: Dictionary[StringName, String] = {
@@ -252,6 +253,8 @@ func _draw() -> void:
 		_text(Vector2(middle.x, bottom - 26), "Крик:  " + SHOUTS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
+	elif session.steal_target(_role) == null and not human.player.climber.is_up() and session.armory.nearest(_role) != null:
+		_text(middle + Vector2(0, 90), "E — взять %s" % Armory.info(session.armory.nearest(_role).kind).title_whom, 22, Color(1, 0.85, 0.3))
 	elif _trick_hint() != "":
 		_text(middle + Vector2(0, 90), _trick_hint(), 22, Types.ROLE_COLORS[_role])
 	elif not Lore.nearest(human.player.global_position).is_empty():
@@ -380,6 +383,7 @@ func _draw_cooldowns() -> void:
 	_dial(spot, "Удар", player.attack_cooldown_left(), session.stats.get_value(_role, &"attack_cooldown"), UiKit.INK)
 	_dial(spot - Vector2(92, 0), "Додж", player.dodge_cooldown_left(), session.stats.get_value(_role, &"dodge_cooldown"), Color(0.5, 0.8, 1))
 	_draw_abilities(spot - Vector2(0, 118))
+	_draw_weapon(spot - Vector2(-20, 198))
 	if _role == Types.Role.BLIND:
 		_dial(spot - Vector2(184, 0), "Эхо", session.echo_cooldown_left(), session.stats.get_value(_role, &"echo_cooldown"), Color(0.45, 0.85, 1))
 		return
@@ -388,6 +392,23 @@ func _draw_cooldowns() -> void:
 			UiKit.ROUTE if _role == Types.Role.MUTE else UiKit.COMBAT)
 	if _role == Types.Role.MUTE:
 		_dial(spot - Vector2(276, 0), "Игрушка", session.lure.cooldown_left(), session.stats.get_value(_role, &"lure_cooldown"), Color(1, 0.8, 0.3))
+
+
+## Что в лапе и сколько ещё выдержит.
+func _draw_weapon(spot: Vector2) -> void:
+	var item: Armory.Item = session.armory.held.get(_role)
+	if item == null:
+		return
+	var data: WeaponBalance = Armory.info(item.kind)
+	var foamy: bool = item.foam > 0
+	var total: int = data.foam if foamy else data.uses
+	for index: int in total:
+		draw_circle(spot + Vector2(-index * 20.0, 0), 7, Color(0.9, 0.97, 1.0) if foamy else Color(1, 0.8, 0.3))
+		if index >= (item.foam if foamy else item.uses):
+			draw_circle(spot + Vector2(-index * 20.0, 0), 5, Color(0.1, 0.1, 0.1))
+	var words: String = "%s · ЛКМ %s · T бросить" % [data.title, "пена" if foamy else "удар"]
+	var width: float = _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	_text(spot + Vector2(10 - width, -18), words, 18, UiKit.INK, false)
 
 
 func _draw_abilities(spot: Vector2) -> void:

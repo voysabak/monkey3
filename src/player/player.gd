@@ -118,6 +118,9 @@ func attack() -> bool:
 	if climber.is_up() or is_down() or attack_cooldown_left() > 0.0:
 		return false
 	_attack_ready_at = session.clock + session.stats.get_value(role, &"attack_cooldown")
+	if session.armory.spray(role):
+		EventBus.player_attacked.emit(role, false)
+		return true
 	var struck: Array[Monster] = []
 	for monster: Monster in session.monsters():
 		if can_see(monster.global_position, session.stats.get_value(role, &"attack_range"), session.stats.get_value(role, &"attack_arc")):
@@ -125,10 +128,12 @@ func attack() -> bool:
 	struck.sort_custom(func(a: Monster, b: Monster) -> bool:
 		return global_position.distance_to(a.global_position) < global_position.distance_to(b.global_position))
 	# Бита слепой сметает всех перед ней, остальные бьют одного.
-	if role != Types.Role.BLIND:
+	if role != Types.Role.BLIND and not session.armory.sweeps(role):
 		struck = struck.slice(0, 1)
 	for monster: Monster in struck:
-		monster.take_attack(role, int(session.stats.get_value(role, &"attack_damage")), global_position)
+		monster.take_attack(role, int(session.stats.get_value(role, &"attack_damage")) + session.armory.bonus(role), global_position)
+	if not struck.is_empty():
+		session.armory.wear(role, struck[0].global_position)
 	EventBus.player_attacked.emit(role, not struck.is_empty())
 	return true
 

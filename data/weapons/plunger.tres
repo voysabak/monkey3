@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/weapon_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"plunger"
+title = "Вантуз"
+title_whom = "вантуз"
+damage = 5
+uses = 5
+throw_damage = 10
+throw_stun = 2.2

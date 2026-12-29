@@ -40,6 +40,7 @@ func stage() -> StringName:
 
 func _begin_hunt() -> void:
 	_set_phase(Types.Phase.HUNT)
+	_session.armory.restock()
 	if stage() == &"swarm":
 		_session.spawn_swarm(rules.swarm)
 	else:

@@ -111,8 +111,10 @@ func _key(key: Key) -> void:
 			direction = threat.escape_direction(player)
 		player.session.request_dodge(player.role, direction)
 	elif key == KEY_E:
-		if not (player.session.request_pickup(player.role) or player.session.request_steal(player.role) or player.session.request_climb(player.role)):
+		if not (player.session.request_pickup(player.role) or player.session.request_steal(player.role) or player.session.request_take(player.role) or player.session.request_climb(player.role)):
 			use_requested.emit()
+	elif key == KEY_T:
+		player.session.request_throw(player.role)
 	elif key == KEY_Q:
 		_place_marker()
 	elif key == KEY_R:

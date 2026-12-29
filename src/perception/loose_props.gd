@@ -25,7 +25,7 @@ func _build() -> void:
 		for index: int in PER_ROOM:
 			var point := Vector3(rng.randf_range(area.position.x + 0.3, area.end.x - 0.3), 0, rng.randf_range(area.position.y + 0.3, area.end.y - 0.3)) * LevelInfo.CELL
 			if _session.level.is_walkable(point):
-				_spawn(point, index % 6, rng)
+				_spawn(point, [0, 1, 4, 5][index % 4] as int, rng)
 	EventBus.impact.connect(_on_impact)
 
 
@@ -46,15 +46,6 @@ func _spawn(point: Vector3, kind: int, rng: RandomNumberGenerator) -> void:
 			size = Vector3(0.5, 0.36, 0.42)
 			Furniture.box(body, size, Vector3.ZERO, Surfaces.of("crate", 0.8, Color(0.95, 0.75, 0.5)))
 			Furniture.box(body, Vector3(0.08, 0.37, 0.43), Vector3.ZERO, Furniture.paint(Color(0.8, 0.65, 0.4), 0.5))
-		2:
-			size = Vector3(0.1, 0.24, 0.1)
-			Furniture.flask(body, Vector3(0, -0.12, 0), 0, Color.from_hsv(rng.randf(), 0.8, 1.0), 1.1)
-		3:
-			# Табурет.
-			size = Vector3(0.36, 0.5, 0.36)
-			Furniture.tube(body, 0.19, 0.19, 0.06, Vector3(0, 0.22, 0), Furniture.paint(Color(0.75, 0.2, 0.12), 0.4))
-			for leg: int in 4:
-				Furniture.tube(body, 0.015, 0.015, 0.45, Vector3(cos(leg * PI * 0.5) * 0.14, 0, sin(leg * PI * 0.5) * 0.14), Furniture.paint(Color(0.7, 0.7, 0.72), 0.3, 0.0, 0.7))
 		4:
 			size = Vector3(0.14, 0.18, 0.14)
 			Furniture.tube(body, 0.07, 0.07, 0.18, Vector3.ZERO, Furniture.paint(Color(0.85, 0.8, 0.2), 0.3, 0.0, 0.6))

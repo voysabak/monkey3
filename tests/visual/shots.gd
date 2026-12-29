@@ -133,6 +133,19 @@ func _tricks(session: Session, me: Player) -> void:
 	await _wait(1.0)
 	await _shot("vent")
 	me.climber.place = Climber.Place.FLOOR
+	me.global_position = LevelInfo.to_world(Vector2i(5, 7))
+	me.look_toward(LevelInfo.to_world(Vector2i(5, 4)))
+	for kind: StringName in [&"chair", &"extinguisher", &"pan"]:
+		session.armory.held.erase(_role)
+		session.armory.held[_role] = session.armory.spawn(kind, me.global_position)
+		session.armory.items.erase(session.armory.held[_role])
+		await _wait(0.4)
+		if kind == &"extinguisher":
+			session._spawn_critter(&"whisper", me.global_position + me.forward() * 3.0)
+			session.request_attack(_role)
+			await _wait(0.25)
+		await _shot("hold-" + kind)
+	session.armory.held.clear()
 	var hunter: Hunter = session.hunter
 	hunter.stun(&"dance", 9.0)
 	me.global_position = hunter.global_position - hunter.facing() * 2.0

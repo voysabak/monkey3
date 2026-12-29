@@ -29,6 +29,7 @@ var last_track: Vector3 = Vector3.INF
 var loot_id: int = 0
 var loot_position: Vector3
 var abilities: AbilityService
+var armory: Armory
 ## До этого времени свет погашен монстром.
 var lights_out_until: float = -1.0
 ## Сколько попаданий слепой осталось, чтобы вернуть свет.
@@ -41,6 +42,7 @@ func setup() -> void:
 	markers = MarkerService.new(self)
 	lure = Lure.new(self)
 	abilities = AbilityService.new(self)
+	armory = Armory.new(self)
 	match_state = MatchState.new(self)
 	EventBus.track_left.connect(func(point: Vector3, _direction: Vector3, _age: float) -> void: last_track = point)
 	EventBus.critter_died.connect(_on_critter_died)
@@ -157,6 +159,13 @@ func make_noise(role: Types.Role, reach: float) -> void:
 			monster.hear(role, point)
 
 
+## Грохот упавшей вещи: монстры идут проверить место, а не обезьяну.
+func make_noise_at(point: Vector3, reach: float) -> void:
+	for monster: Monster in monsters():
+		if monster.global_position.distance_to(point) <= reach:
+			monster.hear(Types.Role.NONE, point)
+
+
 ## Гнездо мелких в изоляторе.
 func spawn_swarm(kinds: Array[StringName]) -> void:
 	var nest: Vector3 = level.room_center(LevelInfo.ISOLATOR)
@@ -228,6 +237,14 @@ func request_attack(role: Types.Role) -> bool:
 		return false
 	make_noise(role, HIT_NOISE)
 	return true
+
+
+func request_take(role: Types.Role) -> bool:
+	return _can_act() and armory.take(role)
+
+
+func request_throw(role: Types.Role) -> bool:
+	return _can_act() and armory.throw(role)
 
 
 func request_dodge(role: Types.Role, direction: Vector3) -> bool:
@@ -319,4 +336,5 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	markers.update()
 	abilities.update(delta)
+	armory.update(delta)
 	match_state.update(delta)

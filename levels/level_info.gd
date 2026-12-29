@@ -88,6 +88,14 @@ const PERCHES: Dictionary[Vector2i, float] = {
 	Vector2i(18, 3): 3.14, Vector2i(25, 3): 3.14, Vector2i(5, 20): 2.72, Vector2i(7, 23): 2.72,
 	Vector2i(24, 16): 2.32, Vector2i(17, 38): 2.32, Vector2i(26, 38): 2.32,
 }
+## Где лежит смешное оружие в начале каждой охоты.
+const WEAPONS: Array[Array] = [
+	[&"chair", Vector2i(19, 33)], [&"plunger", Vector2i(24, 32)], [&"pan", Vector2i(20, 28)],
+	[&"chair", Vector2i(17, 21)], [&"flask", Vector2i(26, 18)], [&"extinguisher", Vector2i(23, 13)],
+	[&"flask", Vector2i(18, 5)], [&"flask", Vector2i(26, 6)], [&"chair", Vector2i(20, 9)],
+	[&"extinguisher", Vector2i(3, 18)], [&"plunger", Vector2i(6, 22)], [&"chair", Vector2i(5, 5)],
+	[&"pan", Vector2i(35, 2)], [&"chair", Vector2i(37, 4)], [&"extinguisher", Vector2i(40, 18)], [&"flask", Vector2i(35, 24)],
+]
 ## Трубы вентиляции под потолком: клетки, над которыми висят люки.
 const VENTS: Array[Array] = [
 	[Vector2i(8, 7), Vector2i(16, 20)], [Vector2i(34, 6), Vector2i(27, 20)], [Vector2i(6, 25), Vector2i(19, 35)],

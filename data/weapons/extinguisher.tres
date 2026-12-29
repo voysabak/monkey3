@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/weapon_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"extinguisher"
+title = "Огнетушитель"
+title_whom = "огнетушитель"
+damage = 25
+uses = 4
+throw_damage = 50
+throw_stun = 1.2
+foam = 4
+foam_reach = 5.0
+foam_stun = 1.2
+foam_reveal = 8.0

@@ -8,6 +8,7 @@ const EXPECTED: Array[String] = [
 	"loot_spawned", "vote_updated", "vote_finished", "upgrade_applied", "match_ended",
 	"enemy_critical", "enemy_enraged", "track_left", "lure_thrown", "command_given", "noise_made", "bot_pointed",
 	"monster_spawned", "critter_noticed", "critter_windup", "critter_bit", "critter_hurt", "critter_died", "swarm_cleared", "player_climbed", "monster_robbed",
+	"weapon_taken", "weapon_thrown", "weapon_struck", "weapon_broken", "foam_sprayed",
 	"echo_pulsed", "shout_given", "enemy_inhaled", "ability_used", "enemy_stunned", "lights_out", "lights_restored", "enemy_phase", "impact", "player_knocked", "player_slimed", "bot_spoke",
 ]
 

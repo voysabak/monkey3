@@ -39,6 +39,12 @@ signal swarm_cleared(point: Vector3)
 signal player_climbed(role: Types.Role, up: bool)
 ## Немая обокрала монстра: teeth — челюсть Чихуна, banana — банан Охотника.
 signal monster_robbed(id: int, what: StringName)
+signal weapon_taken(role: Types.Role, kind: StringName)
+signal weapon_thrown(role: Types.Role, kind: StringName)
+## Попадание или удар об пол (kind = floor).
+signal weapon_struck(kind: StringName, point: Vector3)
+signal weapon_broken(kind: StringName, point: Vector3)
+signal foam_sprayed(role: Types.Role)
 signal shout_given(shout: Types.Shout)
 ## Монстр набирает воздух перед атакой. Этот звук слышит только слепая.
 signal enemy_inhaled(enemy_id: int, seconds: float)

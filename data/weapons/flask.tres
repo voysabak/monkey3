@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/weapon_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"flask"
+title = "Колба"
+title_whom = "колбу"
+damage = 10
+uses = 1
+throw_damage = 45
+throw_stun = 0.6
+splash = 2.6
