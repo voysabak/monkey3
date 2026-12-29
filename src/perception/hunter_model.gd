@@ -115,7 +115,8 @@ func _build_remains(hide: StandardMaterial3D) -> void:
 		var strip: MeshInstance3D = Shapes.box(_body, Vector3(0.15, 0.4 + (index * 7 % 5) * 0.08, 0.012), Vector3(sin(angle) * 0.31, 0.92 - (index * 7 % 5) * 0.035, 0.12 + cos(angle) * 0.26), Color.WHITE)
 		strip.material_override = cloth
 		strip.rotation = Vector3(-0.12, angle, sin(index * 2.0) * 0.12)
-	for index: int in 5:
+	# Только на плече: рёбра открыты, там бывает трещина.
+	for index: int in 2:
 		var scrap: MeshInstance3D = Shapes.box(_body, Vector3(0.2, 0.42 - index * 0.04, 0.012), Vector3(-0.5 + index * 0.05, 1.9 - index * 0.12, -0.19 + index * 0.015), Color.WHITE)
 		scrap.material_override = cloth
 		scrap.rotation = Vector3(0.25, 0.7 - index * 0.12, 0.35)
@@ -162,7 +163,7 @@ func _build_cracks() -> void:
 				[Vector2(-0.02, 0.06), Vector2(-0.12, 0.03), Vector2(-0.16, -0.07), Vector2(-0.23, -0.09)],
 				[Vector2(0.08, -0.04), Vector2(0.17, -0.07), Vector2(0.21, -0.17)]]:
 			_crack_line(crack, skin, side, line, 0.034, 0.0, Color(0.02, 0.0, 0.0))
-			_crack_line(crack, skin, side, line, 0.012, 0.006, Color(0.5, 0.1, 0.07))
+			_crack_line(crack, skin, side, line, 0.012, 0.006, Color(0.36, 0.06, 0.04))
 	for side: Types.Side in _cracks:
 		Shapes.set_layer(_cracks[side], Types.LAYER_WEAK_SPOT)
 

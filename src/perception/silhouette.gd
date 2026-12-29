@@ -40,7 +40,7 @@ func _on_noise(source: StringName, point: Vector3, loudness: float) -> void:
 	if source != _source:
 		return
 	var distance: float = point.distance_to(_session.players[Types.Role.BLIND].global_position)
-	level = maxf(level, clampf((1.0 - distance / HEARING) * (0.6 + loudness), 0.0, 1.0))
+	level = maxf(level, clampf((1.0 - distance / HEARING) * (0.6 + loudness), 0.0, 0.8))
 
 
 func _process(delta: float) -> void:

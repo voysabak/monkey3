@@ -29,6 +29,19 @@ func test_pickup_needs_distance() -> void:
 	TestWorld.destroy(session)
 
 
+## Три бота толкаются у добычи и всё равно её берут.
+func test_crowd_of_bots_picks_up() -> void:
+	var session: Session = _voting()
+	for role: Types.Role in Types.PLAYABLE_ROLES:
+		var bot := BotBrain.new()
+		session.add_child(bot)
+		bot.setup(session.players[role], Types.Role.NONE)
+		session.players[role].global_position = session.loot_position + Vector3((role - 2) * 1.15, 0, 1.5 + (role % 2) * 0.2)
+	await TestWorld.step(5.0)
+	check(session.match_state.phase != Types.Phase.LOOT, "добыча подобрана за 5 с")
+	TestWorld.destroy(session)
+
+
 func test_three_votes_required() -> void:
 	var session: Session = _voting()
 	session.request_pickup(M)

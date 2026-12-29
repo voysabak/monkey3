@@ -1,9 +1,10 @@
 extends Node
-## Снимки экрана каждой роли для проверки глазами. Аргументы: --role=1..3 --out=папка
+## Снимки экрана каждой роли для проверки глазами. Аргументы: --role=1..3 --out=папка [--part=fight|rooms]
 
 var _game: Game
 var _out: String
 var _role: Types.Role
+var _part: String = ""
 
 
 func _ready() -> void:
@@ -12,6 +13,8 @@ func _ready() -> void:
 			_out = argument.trim_prefix("--out=")
 		elif argument.begins_with("--role="):
 			_role = int(argument.trim_prefix("--role=")) as Types.Role
+		elif argument.begins_with("--part="):
+			_part = argument.trim_prefix("--part=")
 	if _role == Types.Role.NONE:
 		add_child(MainMenu.new())
 		await _wait(0.5)
@@ -24,6 +27,11 @@ func _ready() -> void:
 	_game.start(_role, 1)
 	var session: Session = _game.session
 	var me: Player = session.players[_role]
+	if _part == "rooms":
+		_game._resume()
+		await _wait(0.5)
+		await _rooms(session, me)
+		return
 	await _wait(0.3)
 	await _shot("briefing")
 	_game._resume()
@@ -56,6 +64,14 @@ func _ready() -> void:
 	for player: Player in session.players.values():
 		player.global_position = hunter.global_position + Vector3((player.role - 3) * 1.6, 0, 2.6 if player.role == Types.Role.BLIND else 3.6)
 	hunter.weak_side = Types.Side.LEFT
+	hunter._weak_until = INF
+	# Сразу к делу: вдох снимаем отдельно.
+	hunter._notice(Types.Role.BLIND)
+	hunter._tell_until = -1.0
+	for index: int in 40:
+		me.look_toward(hunter.global_position)
+		await get_tree().physics_frame
+	await _shot("breath")
 	for index: int in 400:
 		me.look_toward(hunter.global_position)
 		if _role == Types.Role.DEAF:
@@ -78,7 +94,15 @@ func _ready() -> void:
 	await _wait(0.6)
 	await _shot("dark")
 	session.lights_out_until = -1.0
-	hunter.receive_hit(Types.Role.BLIND, 5000)
+	if _part == "fight":
+		get_tree().quit()
+		return
+	await _rooms(session, me)
+
+
+## Добыча, голосование, залы, документы и итог.
+func _rooms(session: Session, me: Player) -> void:
+	session.hunter.receive_hit(Types.Role.BLIND, 5000)
 	me.global_position = session.level.nearest_walkable(session.loot_position + Vector3(0, 0, 2.0))
 	await _wait(0.3)
 	me.look_toward(session.loot_position)

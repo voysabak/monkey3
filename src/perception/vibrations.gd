@@ -48,7 +48,7 @@ func _ripple(point: Vector3, size: float) -> void:
 		ring.scale = Vector3(0.2, 0.2, 0.2)
 		var tween: Tween = ring.create_tween()
 		tween.tween_interval(delay)
-		tween.tween_property(material, "albedo_color:a", 0.75 * strength, 0.05)
+		tween.tween_property(material, "albedo_color:a", 0.5 * strength, 0.05)
 		tween.tween_property(ring, "scale", Vector3(size, 0.2, size), SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		tween.parallel().tween_property(material, "albedo_color:a", 0.0, SECONDS)
 		tween.tween_callback(ring.queue_free)

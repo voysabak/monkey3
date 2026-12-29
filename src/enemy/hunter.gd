@@ -60,6 +60,8 @@ var _retreat_until: float = -1.0
 var _roar_pending: bool = false
 ## Когда кончится вдох перед атакой; отрицательное — ещё не вдыхал.
 var _tell_until: float = -1.0
+## Что задумал на вдохе.
+var _planned: StringName = &""
 var _charge_direction: Vector3
 var _charge_started: float = 0.0
 var _charge_met: Array[Types.Role] = []
@@ -293,14 +295,23 @@ func _chase(delta: float) -> void:
 	if visible and _session.clock < _retreat_until:
 		_back_off(player, delta)
 		return
-	if visible and _session.clock >= _attack_ready_at and _has_inhaled():
-		var choice: StringName = _choose_attack(player, distance)
+	if visible and _session.clock >= _attack_ready_at and _has_inhaled(player, distance):
+		var choice: StringName = _planned if _can_do(_planned, player, distance) else _choose_attack(player, distance)
 		if choice != &"":
 			var special: EnemyAttack = _find_special(choice)
 			if special != null:
 				target = _aim(special, player).role
 			_start_attack(special)
 			return
+	var plan: EnemyAttack = _find_special(_planned) if _tell_until > 0.0 else null
+	if visible and plan != null and plan.min_range > 0.0 and distance < plan.max_range - 1.0:
+		# Задумал дальнюю атаку: не подходит, а то и пятится.
+		if distance < plan.min_range + 1.0:
+			_back_off(player, delta)
+		else:
+			_turn(player.global_position, delta)
+			_brake(delta)
+		return
 	if visible and distance <= PERSONAL_SPACE:
 		_turn(player.global_position, delta)
 		_brake(delta)
@@ -309,11 +320,22 @@ func _chase(delta: float) -> void:
 
 
 ## Перед каждой атакой монстр вдыхает. Зрячие этого не замечают, слепая слышит и успевает крикнуть.
-func _has_inhaled() -> bool:
+func _has_inhaled(player: Player, distance: float) -> bool:
 	if _tell_until < 0.0 or _session.clock > _tell_until + STALE_BREATH:
+		_planned = _choose_attack(player, distance)
+		if _planned == &"":
+			_tell_until = -1.0
+			return false
 		_tell_until = _session.clock + data.tell_seconds
 		EventBus.enemy_inhaled.emit(id, data.tell_seconds)
 	return _session.clock >= _tell_until
+
+
+func _can_do(attack: StringName, player: Player, distance: float) -> bool:
+	if attack == &"slam":
+		return distance <= data.windup_range
+	var special: EnemyAttack = _find_special(attack)
+	return special != null and _aim(special, player) != null
 
 
 ## Отскакивает, не сводя глаз с цели: готовит дальнюю атаку.

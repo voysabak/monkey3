@@ -314,8 +314,10 @@ func _travel() -> void:
 func _go_to_loot() -> void:
 	var distance: float = player.global_position.distance_to(session.loot_position)
 	if distance > 1.8:
-		_loot_since = -1.0
 		_walk(session.loot_position)
+	# В толпе соседи толкают: отсчёт сбрасывается, только если отошла совсем.
+	if distance > Session.PICKUP_DISTANCE:
+		_loot_since = -1.0
 		return
 	if _loot_since < 0.0:
 		_loot_since = session.clock
