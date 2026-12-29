@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _gestures()
 	await _cracks()
 	await _critters()
+	await _weapons()
 	get_tree().quit()
 
 
@@ -100,6 +101,25 @@ func _critters() -> void:
 			model._solid.visible = index == 0 or copy == 1
 			model._ghost.visible = index == 1 and copy == 0
 	await _shot("critters", Vector3(1.3, 1.0, 36.8), Vector3(1.45, 0.5, 40))
+
+
+func _weapons() -> void:
+	var kinds: Array[StringName] = [&"chair", &"leg", &"flask", &"extinguisher", &"pan", &"plunger"]
+	for index: int in kinds.size():
+		var item: Armory.Item = _session.armory.spawn(kinds[index], Vector3.ZERO)
+		_session.armory.held[Types.Role.DEAF] = item
+		var model: MonkeyModel = MonkeyModel.create(_session.players[Types.Role.DEAF])
+		add_child(model)
+		model.position = Vector3((index - 2.5) * 1.2, 0, 60)
+		model.rotation.y = 0.5
+		await get_tree().process_frame
+		await get_tree().process_frame
+		model.process_mode = Node.PROCESS_MODE_DISABLED
+		var lying: Node3D = HeldWeapon.build(kinds[index])
+		add_child(lying)
+		lying.transform = HeldWeapon.rest_pose(kinds[index])
+		lying.position += Vector3((index - 2.5) * 1.2, 0, 58.8)
+	await _shot("weapons", Vector3(0, 1.7, 54.8), Vector3(0, 0.6, 60))
 
 
 func _shot(title: String, from: Vector3, to: Vector3) -> void:

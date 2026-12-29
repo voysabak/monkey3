@@ -18,6 +18,7 @@ var _walk: float = 0.0
 var _swing: float = 0.0
 ## Лампочка на антенне немой: при жесте «Берегись!» мигает красным.
 var _lamp: MeshInstance3D
+var _bat: MeshInstance3D
 
 
 static func create(player: Player) -> MonkeyModel:
@@ -25,6 +26,7 @@ static func create(player: Player) -> MonkeyModel:
 	model._player = player
 	model._build()
 	Shapes.set_layer(model, Types.LAYER_ACTORS)
+	HeldWeapon.attach(model._arms[1], player, "monkey_arm")
 	EventBus.player_attacked.connect(func(role: Types.Role, _hit: bool) -> void:
 		if role == player.role:
 			model._swing = 1.0)
@@ -82,10 +84,10 @@ func _build() -> void:
 			for side: float in [-1.0, 1.0]:
 				var tail: MeshInstance3D = Shapes.box(head, Vector3(0.07, 0.3, 0.02), Vector3(side * 0.06, 0.06, 0.32), color.darkened(0.15))
 				tail.rotation = Vector3(-0.2, 0, side * 0.25)
-			var bat: MeshInstance3D = Shapes.cylinder(_arms[1], 0.065, 0.95, Paws.grip_point("monkey_arm", 1.0) + Vector3(0, 0, -0.36), Color.WHITE)
-			(bat.mesh as CylinderMesh).bottom_radius = 0.026
-			bat.rotation.x = -PI * 0.5
-			bat.material_override = Surfaces.of("crate", 0.7, Color(0.8, 0.55, 0.35))
+			_bat = Shapes.cylinder(_arms[1], 0.065, 0.95, Paws.grip_point("monkey_arm", 1.0) + Vector3(0, 0, -0.36), Color.WHITE)
+			(_bat.mesh as CylinderMesh).bottom_radius = 0.026
+			_bat.rotation.x = -PI * 0.5
+			_bat.material_override = Surfaces.of("crate", 0.7, Color(0.8, 0.55, 0.35))
 
 
 func _part(parent: Node3D, id: String) -> void:
@@ -162,7 +164,12 @@ func _process(delta: float) -> void:
 			_legs[index].rotation.x = 1.3
 			_arms[index].rotation = Vector3(0.7, 0, (index * 2 - 1) * 0.35)
 	Paws.pose_to(_arms[0], &"open")
-	Paws.pose_to(_arms[1], &"grip" if _player.role == Types.Role.BLIND or _swing > 0.0 else &"open")
+	var armed: bool = _player.session.armory.held.has(_player.role)
+	if _bat != null:
+		_bat.visible = not armed
+	if armed and _swing <= 0.0:
+		_arms[1].rotation.x = 0.9
+	Paws.pose_to(_arms[1], &"grip" if armed or _player.role == Types.Role.BLIND or _swing > 0.0 else &"open")
 	var alarm: bool = _player.session.clock < _player.gesture_until and _player.gesture == Types.Gesture.DANGER
 	if _lamp != null:
 		var blink: bool = alarm and fmod(_time, 0.2) < 0.12

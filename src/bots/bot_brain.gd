@@ -34,6 +34,7 @@ var _lure_at: float = 0.0
 var _ability_at: float = 0.0
 ## Куда вести: сказала глухая, крикнула слепая или услышала сама.
 var _known: Vector3 = Vector3.INF
+var _throw_at: float = 0.0
 var _descend_at: float = -20.0
 var _search: int = 0
 var _warned_until: float = -1.0
@@ -82,6 +83,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	if player.role == Types.Role.MUTE and _do_trick():
 		return
+	_use_weapon()
 	var critter: Critter = _critter_near()
 	if critter != null:
 		_fight_critter(critter)
@@ -98,6 +100,25 @@ func _physics_process(_delta: float) -> void:
 		_call_tracks()
 	elif player.role == Types.Role.MUTE:
 		_listen()
+
+
+## Подбирает, что попадётся под лапу, и швыряет в монстра издалека. Слепая верна бите.
+func _use_weapon() -> void:
+	if player.role == Types.Role.BLIND or session.has_loot():
+		return
+	if not session.armory.held.has(player.role):
+		session.request_take(player.role)
+		return
+	if session.clock < _throw_at:
+		return
+	for monster: Monster in session.monsters():
+		var distance: float = player.global_position.distance_to(monster.global_position)
+		if distance < 3.0 or distance > 7.0 or not monster.is_sensed_by(player.role) or not player.can_see(monster.global_position, 7.0, 10.0):
+			continue
+		_throw_at = session.clock + session.rng.randf_range(2.0, 5.0)
+		player.pitch = 0.0
+		session.request_throw(player.role)
+		return
 
 
 ## Немая-напарница ворует, если монстр занят другими, и прячется наверх, если гонятся за ней.

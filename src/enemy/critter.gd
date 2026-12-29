@@ -85,9 +85,14 @@ func stun(_kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> bo
 	return true
 
 
-func hear(role: Types.Role, _point: Vector3) -> void:
-	if state == State.WANDER:
+func hear(role: Types.Role, point: Vector3) -> void:
+	if state != State.WANDER:
+		return
+	if role != Types.Role.NONE:
 		_notice(role)
+		return
+	_goal = session.level.nearest_walkable(point)
+	_until = session.clock + 4.0
 
 
 func _physics_process(delta: float) -> void:

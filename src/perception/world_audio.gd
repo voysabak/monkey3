@@ -70,6 +70,12 @@ func _connect_events() -> void:
 		_play(&"critical", _session.hunter.global_position, 5.0))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void:
 		_play(&"death", _session.hunter.global_position, 8.0))
+	EventBus.weapon_struck.connect(func(kind: StringName, point: Vector3) -> void:
+		_play(&"bonk" if kind == &"pan" else &"crack", point, 2.0)
+		EventBus.noise_made.emit(&"thing", point, 0.8))
+	EventBus.weapon_broken.connect(func(kind: StringName, point: Vector3) -> void: _play(&"shatter" if kind == &"flask" else &"crack", point, 4.0))
+	EventBus.foam_sprayed.connect(func(role: Types.Role) -> void: _at_player(&"foam", role))
+	EventBus.weapon_thrown.connect(func(role: Types.Role, _kind: StringName) -> void: _at_player(&"swing", role))
 	EventBus.monster_robbed.connect(func(id: int, _what: StringName) -> void: _at_critter(&"squeak", id, 2.0))
 	EventBus.critter_noticed.connect(func(id: int) -> void: _at_critter(&"squeak", id, 0.0))
 	EventBus.critter_windup.connect(func(id: int, _target: Types.Role, _seconds: float) -> void: _at_critter(&"sniff", id, 2.0))

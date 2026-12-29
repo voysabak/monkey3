@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/weapon_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"chair"
+title = "Стул"
+title_whom = "стул"
+damage = 30
+uses = 3
+sweeps = true
+throw_damage = 45
+throw_stun = 0.8
+remains = &"leg"

@@ -60,6 +60,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	session.add_child(AttackEffects.create(session))
 	session.add_child(AbilityEffects.create(session))
 	session.add_child(LooseProps.create(session))
+	session.add_child(WeaponEffects.create(session))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
