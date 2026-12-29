@@ -4,6 +4,9 @@ extends Node
 const FUR: Color = Color(0.47, 0.28, 0.155, 1.0)
 const DARK: Color = Color(0.36, 0.2, 0.11, 1.0)
 const SKIN: Color = Color(0.95, 0.74, 0.56, 0.0)
+const PAW: Color = Color(0.7, 0.45, 0.33, 0.0)
+const PAD: Color = Color(0.93, 0.6, 0.52, 0.0)
+const NAIL: Color = Color(0.2, 0.11, 0.08, 0.0)
 const PINK: Color = Color(0.83, 0.5, 0.4, 0.0)
 const HIDE: Color = Color(0.5, 0.45, 0.43, 0.0)
 const HAIR: Color = Color(0.13, 0.1, 0.09, 1.0)
@@ -16,14 +19,17 @@ const BONE: Color = Color(0.8, 0.74, 0.58, 0.0)
 func _ready() -> void:
 	var recipes: Dictionary[String, Callable] = {
 		"monkey_body": _monkey_body, "monkey_head": _monkey_head,
-		"monkey_arm_l": _monkey_arm.bind(-1.0), "monkey_arm_r": _monkey_arm.bind(1.0), "monkey_leg": _monkey_leg,
-		"view_arm_l": _view_arm.bind(-1.0), "view_arm_r": _view_arm.bind(1.0),
+		"monkey_leg": _monkey_leg,
 		"hunter_body": _hunter_body, "hunter_head": _hunter_head, "hunter_jaw": _hunter_jaw,
 		"hunter_arm_l": _hunter_arm.bind(-1.0), "hunter_arm_r": _hunter_arm.bind(1.0), "hunter_leg": _hunter_leg,
 		"banana": _banana,
 	}
+	for pose: StringName in Paws.POSES:
+		for side: float in [-1.0, 1.0]:
+			recipes[Paws.file("monkey_arm", side, pose)] = _monkey_arm.bind(side, pose)
+			recipes[Paws.file("view_arm", side, pose)] = _view_arm.bind(side, pose)
 	var steps: Dictionary[String, float] = {
-		"monkey_body": 0.024, "monkey_head": 0.018, "view_arm_l": 0.009, "view_arm_r": 0.009,
+		"monkey_body": 0.024, "monkey_head": 0.018, 
 		"hunter_body": 0.03, "hunter_head": 0.018, "hunter_jaw": 0.018, "hunter_leg": 0.03, "hunter_arm_l": 0.028, "hunter_arm_r": 0.028,
 	}
 	for title: String in recipes:
@@ -31,7 +37,7 @@ func _ready() -> void:
 			continue
 		var sculptor := Sculptor.new()
 		recipes[title].call(sculptor)
-		var mesh: ArrayMesh = sculptor.build(steps.get(title, 0.014))
+		var mesh: ArrayMesh = sculptor.build(steps.get(title, 0.0055 if title.begins_with("view_arm") else (0.0075 if title.begins_with("monkey_arm") or title == "monkey_leg" else 0.014)))
 		var error: Error = ResourceSaver.save(mesh, "res://assets/models/%s.res" % title, ResourceSaver.FLAG_COMPRESS)
 		print("%s: %d вершин, %s" % [title, mesh.surface_get_array_len(0), error_string(error)])
 	get_tree().quit()
@@ -71,43 +77,74 @@ func _monkey_head(s: Sculptor) -> void:
 		s.limb(Vector3(side * 0.05, 0.05, -0.302), Vector3(side * 0.08, 0.078, -0.282), 0.009, 0.007, PINK.darkened(0.45), 0.01)
 
 
-func _hand(s: Sculptor, wrist: Vector3, side: float, down: Vector3, front: Vector3, size: float, curl: float) -> void:
-	var across: Vector3 = down.cross(front) * side
-	s.ball(wrist + down * 0.05 * size, Vector3(0.042, 0.055, 0.042) * size, SKIN, 0.03 * size)
+## Кисть: ладонь, четыре пальца по три фаланги и большой палец с подушечками и когтями.
+## down — куда смотрят пальцы, palm — куда смотрит ладонь, thumb — сторона большого пальца.
+## Положения: open — раскрыта, grip — держит предмет, point — указывает.
+func _hand(s: Sculptor, wrist: Vector3, down: Vector3, palm: Vector3, thumb: Vector3, size: float, pose: StringName) -> void:
+	var middle: Vector3 = wrist + down * 0.05 * size
+	for row: int in 3:
+		# Плоская ладонь из трёх валиков, а не шар.
+		s.limb(middle + thumb * 0.036 * size + down * (row - 1) * 0.024 * size, middle - thumb * 0.036 * size + down * (row - 1) * 0.022 * size,
+				0.0235 * size, 0.021 * size, PAW, 0.012 * size)
+	s.ball(middle + palm * 0.012 * size, Vector3.ONE * 0.026 * size, PAD, 0.012 * size)
 	for finger: int in 4:
-		var root: Vector3 = wrist + down * 0.075 * size + across * (finger - 1.5) * 0.024 * size
-		var length: float = (0.05 - absf(finger - 1.3) * 0.006) * size
-		var knuckle: Vector3 = root + (down + front * curl * 0.4).normalized() * length
-		var tip: Vector3 = knuckle + (down * 0.6 + front * curl).normalized() * length * 0.8
-		s.limb(root, knuckle, 0.0145 * size, 0.0135 * size, SKIN, 0.01 * size)
-		s.limb(knuckle, tip, 0.0135 * size, 0.0115 * size, PINK, 0.006 * size)
-	var thumb: Vector3 = wrist + down * 0.03 * size - across * 0.035 * size
-	var bend: Vector3 = thumb + (down * 0.7 - across * 0.8 + front * 0.5).normalized() * 0.04 * size
-	s.limb(thumb, bend, 0.017 * size, 0.0145 * size, SKIN, 0.015 * size)
-	s.limb(bend, bend + (down + front * 0.6).normalized() * 0.035 * size, 0.0145 * size, 0.012 * size, PINK, 0.006 * size)
+		var angles: Array[float] = [0.12, 0.3, 0.55]
+		if pose == &"grip" or pose == &"point" and finger > 0:
+			angles = [1.0, 2.35, 3.5]
+		elif pose == &"point":
+			angles = [0.0, 0.04, 0.08]
+		var spread: float = (1.5 - finger) * (0.13 if pose == &"open" else 0.0)
+		var from: Vector3 = wrist + down * 0.082 * size + thumb * (1.5 - finger) * 0.0305 * size
+		var scale_by: float = [0.94, 1.08, 1.0, 0.8][finger]
+		for bone: int in 3:
+			var direction: Vector3 = (down * cos(angles[bone]) + palm * sin(angles[bone]) + thumb * spread).normalized()
+			var to: Vector3 = from + direction * [0.042, 0.032, 0.022][bone] * size * scale_by
+			s.limb(from, to, (0.0128 - bone * 0.0009) * size, (0.0121 - bone * 0.0009) * size, PAW, 0.004 * size)
+			if bone == 2:
+				s.ball(to, Vector3.ONE * 0.0125 * size, PAD, 0.003 * size)
+				s.ball(to + direction.cross(thumb).normalized() * 0.008 * size * signf(direction.cross(thumb).dot(-palm)) + direction * 0.004 * size,
+						Vector3.ONE * 0.0068 * size, NAIL, 0.002 * size)
+			from = to
+	var base: Vector3 = wrist + down * 0.03 * size + thumb * 0.045 * size
+	var knuckle: Vector3 = base + (down * 0.6 + thumb * 0.9 + palm * 0.25).normalized() * 0.036 * size
+	var tip: Vector3 = knuckle + (down * 0.9 + thumb * 0.35 + palm * 0.4).normalized() * 0.032 * size
+	if pose != &"open":
+		knuckle = base + (down * 0.75 + thumb * 0.35 + palm * 0.8).normalized() * 0.036 * size
+		tip = knuckle + (down * 0.6 - thumb * 0.25 + palm * 0.65).normalized() * 0.03 * size
+	s.limb(base, knuckle, 0.0165 * size, 0.0145 * size, PAW, 0.01 * size)
+	s.limb(knuckle, tip, 0.0142 * size, 0.0125 * size, PAW, 0.004 * size)
+	s.ball(tip, Vector3.ONE * 0.0138 * size, PAD, 0.003 * size)
 
 
-func _monkey_arm(s: Sculptor, side: float) -> void:
+## Рука висит вдоль тела: ладонь к боку, большой палец вперёд.
+func _monkey_arm(s: Sculptor, side: float, pose: StringName) -> void:
 	var elbow := Vector3(side * 0.03, -0.27, 0.03)
 	var wrist := Vector3(side * 0.02, -0.5, -0.03)
 	s.limb(Vector3.ZERO, elbow, 0.085, 0.062, FUR, 0.04)
-	s.limb(elbow, wrist, 0.066, 0.047, FUR, 0.04)
-	_hand(s, wrist, side, Vector3.DOWN, Vector3.FORWARD, 1.45, 0.5)
+	s.limb(elbow, wrist, 0.066, 0.05, FUR, 0.04)
+	_hand(s, wrist, Vector3.DOWN, Vector3(-side, 0, 0), Vector3.FORWARD, Paws.ARM_SIZE, pose)
 
 
 func _monkey_leg(s: Sculptor) -> void:
 	s.limb(Vector3.ZERO, Vector3(0, -0.22, -0.03), 0.105, 0.078, FUR, 0.04)
 	s.limb(Vector3(0, -0.22, -0.03), Vector3(0, -0.42, 0.02), 0.074, 0.052, DARK, 0.04)
-	s.ball(Vector3(0, -0.455, -0.05), Vector3(0.062, 0.038, 0.12), SKIN, 0.03)
+	s.ball(Vector3(0, -0.462, -0.045), Vector3(0.058, 0.034, 0.105), PAW, 0.03)
 	for toe: int in 4:
-		s.limb(Vector3((toe - 1.5) * 0.029, -0.462, -0.13), Vector3((toe - 1.5) * 0.034, -0.468, -0.195), 0.019, 0.016, PINK, 0.01)
+		var root := Vector3((toe - 1.5) * 0.03, -0.468, -0.125 - (0.008 if toe in [1, 2] else 0.0))
+		var tip: Vector3 = root + Vector3((toe - 1.5) * 0.008, -0.004, -0.052)
+		s.limb(root, tip, 0.0135, 0.0125, PAW, 0.004)
+		s.ball(tip, Vector3.ONE * 0.0135, PAD, 0.003)
+		s.ball(tip + Vector3(0, 0.009, -0.007), Vector3.ONE * 0.007, NAIL, 0.002)
 
 
 ## Рука перед камерой: предплечье уходит назад, ладонь вперёд.
-func _view_arm(s: Sculptor, side: float) -> void:
-	s.limb(Vector3(side * 0.02, -0.03, 0.42), Vector3(0, 0, 0.06), 0.068, 0.043, FUR, 0.03)
-	s.limb(Vector3(0, 0, 0.06), Vector3(0, 0, 0.0), 0.04, 0.034, SKIN, 0.03)
-	_hand(s, Vector3(0, 0, 0.0), side, Vector3.FORWARD, Vector3.DOWN, 1.15, 0.45)
+func _view_arm(s: Sculptor, side: float, pose: StringName) -> void:
+	s.limb(Vector3(side * 0.02, -0.03, 0.42), Vector3(0, 0, 0.06), 0.068, 0.046, FUR, 0.03)
+	s.limb(Vector3(0, 0, 0.06), Vector3.ZERO, 0.043, 0.036, PAW, 0.03)
+	# Раскрытая ладонь смотрит в пол, сжатая — внутрь, большим пальцем вверх.
+	var palm: Vector3 = Vector3(-side, 0, 0) if pose == &"grip" else Vector3.DOWN
+	var thumb: Vector3 = Vector3.UP if pose == &"grip" else Vector3(-side, 0, 0)
+	_hand(s, Vector3.ZERO, Vector3.FORWARD, palm, thumb, Paws.VIEW_SIZE, pose)
 
 
 func _hunter_body(s: Sculptor) -> void:

@@ -1,5 +1,5 @@
 extends Node
-## Путь живого игрока: настоящие события клавиатуры и нажатия кнопок, все три роли.
+## Путь живого игрока: настоящие события клавиатуры и нажатия кнопок, все три роли или одна: --role=1..3.
 
 const SCREEN_WAIT: float = 0.1
 
@@ -13,6 +13,8 @@ func _ready() -> void:
 	_main = (load("res://src/core/main.tscn") as PackedScene).instantiate()
 	get_tree().root.add_child(_main)
 	for role: Types.Role in Types.PLAYABLE_ROLES:
+		if not OS.get_cmdline_user_args().has("--role=%d" % role) and not OS.get_cmdline_user_args().is_empty():
+			continue
 		await _play(role)
 	print("FLOW checks=%d failed=%d" % [_checks, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

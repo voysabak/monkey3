@@ -1,6 +1,6 @@
 extends Node
 ## Запускает все tests/unit/**/test_*.gd. Код выхода 1 при любой ошибке.
-## Аргумент --selftest запускает заведомо сломанный тест.
+## --selftest запускает заведомо сломанный тест; --part=2/4 — только вторую четверть методов.
 
 
 func _ready() -> void:
@@ -12,6 +12,13 @@ func _ready() -> void:
 	var files: Array[String] = _find(root)
 	var failed: int = 0
 	var total: int = 0
+	var part: int = 0
+	var parts: int = 1
+	var order: int = 0
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--part="):
+			part = int(argument.trim_prefix("--part=").get_slice("/", 0)) - 1
+			parts = int(argument.get_slice("/", 1))
 	for path: String in files:
 		var script: GDScript = load(path) as GDScript
 		if script == null or not script.can_instantiate():
@@ -21,6 +28,9 @@ func _ready() -> void:
 		for method: Dictionary in script.get_script_method_list():
 			var method_name: String = method["name"]
 			if not method_name.begins_with("test_"):
+				continue
+			order += 1
+			if (order - 1) % parts != part:
 				continue
 			total += 1
 			var case: TestCase = script.new() as TestCase
