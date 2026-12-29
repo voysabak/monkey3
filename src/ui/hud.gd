@@ -49,6 +49,8 @@ var _hurt: float = 0.0
 var _swing: float = 0.0
 var _hit: float = 0.0
 var _hit_enemy: bool = false
+var _lot: String = ""
+var _lot_winner: Types.Role = Types.Role.NONE
 
 
 func setup(new_session: Session, new_human: HumanControl) -> void:
@@ -146,15 +148,17 @@ func _on_note(id: int) -> void:
 
 func _on_upgrade(role: Types.Role) -> void:
 	var level: int = session.stats.get_level(role)
+	var lot: String = _lot if role == _lot_winner else ""
 	if role == _role and level <= 2:
-		notice("Новая способность: %s — клавиша %s" % [AbilityService.info(role, level - 1).title, "FG"[level - 1]], 6.0)
+		notice(lot + "Новая способность: %s — клавиша %s" % [AbilityService.info(role, level - 1).title, "FG"[level - 1]], 6.0)
 	else:
-		notice("Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
+		notice(lot + "Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
 
 
 func _on_vote(winner: Types.Role) -> void:
-	if winner == Types.Role.NONE:
-		notice("Голоса разделились. Голосуем заново", 3.0)
+	# Объявление об улучшении выходит сразу следом, поэтому жребий пишем вместе с ним.
+	_lot = "Ничья! Жребий: " if session.votes.by_lot else ""
+	_lot_winner = winner
 
 
 func _process(delta: float) -> void:

@@ -1,17 +1,24 @@
 class_name VoteService
 extends RefCounted
-## Голосование: нужны все три голоса, побеждают два одинаковых, иначе заново.
+## Голосование: нужны все три голоса, побеждают два одинаковых. Ничья 1-1-1 решается жребием.
+## Голосовать за себя можно.
 
 signal decided(winner: Types.Role)
 
 var active: bool = false
-var round_number: int = 0
+## Победителя выбрал жребий, а не голоса.
+var by_lot: bool = false
+var _rng: RandomNumberGenerator
 var _votes: Dictionary[Types.Role, Types.Role] = {}
+
+
+func _init(rng: RandomNumberGenerator) -> void:
+	_rng = rng
 
 
 func start() -> void:
 	active = true
-	round_number = 1
+	by_lot = false
 	_votes.clear()
 
 
@@ -40,10 +47,10 @@ func _finish_round() -> void:
 	for candidate: Types.Role in Types.PLAYABLE_ROLES:
 		if _votes.values().count(candidate) >= 2:
 			winner = candidate
+	by_lot = winner == Types.Role.NONE
+	if by_lot:
+		winner = Types.PLAYABLE_ROLES[_rng.randi_range(0, Types.PLAYABLE_ROLES.size() - 1)]
 	_votes.clear()
-	if winner == Types.Role.NONE:
-		round_number += 1
-	else:
-		active = false
+	active = false
 	EventBus.vote_finished.emit(winner)
 	decided.emit(winner)

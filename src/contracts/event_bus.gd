@@ -18,7 +18,6 @@ signal note_updated(note_id: int)
 signal loot_spawned(loot_id: int, position: Vector3)
 ## Кто уже проголосовал, без самого выбора.
 signal vote_updated(voted: Array[Types.Role])
-## NONE означает повторное голосование.
 signal vote_finished(winner: Types.Role)
 signal upgrade_applied(role: Types.Role)
 signal match_ended(victory: bool, reason: StringName)

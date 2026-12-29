@@ -45,17 +45,45 @@ func test_three_votes_required() -> void:
 	TestWorld.destroy(session)
 
 
-func test_split_vote_repeats() -> void:
+## Каждая за себя: награда выдаётся сразу и ровно одной.
+func test_tie_is_decided_by_lot() -> void:
 	var session: Session = _voting()
 	session.request_pickup(M)
-	session.request_vote(M, M)
+	check(session.request_vote(M, M), "за себя можно")
 	session.request_vote(D, D)
 	session.request_vote(B, B)
-	check_equal(int(session.match_state.phase), int(Types.Phase.VOTING), "голосуем дальше")
-	check_equal(session.votes.round_number, 2, "второй раунд")
+	check(session.votes.by_lot, "решил жребий")
+	check_equal(int(session.match_state.phase), int(Types.Phase.HUNT), "второго круга нет")
+	var given: int = 0
 	for role: Types.Role in Types.PLAYABLE_ROLES:
-		check_equal(session.stats.get_level(role), 0, "никто не получил")
-		check(not session.votes.has_voted(role), "голос сброшен")
+		given += session.stats.get_level(role)
+	check_equal(given, 1, "награда одна")
+	TestWorld.destroy(session)
+
+
+func test_lot_is_fair() -> void:
+	EventBus.reset()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var votes := VoteService.new(rng)
+	var wins: Dictionary[Types.Role, int] = {M: 0, D: 0, B: 0}
+	votes.decided.connect(func(winner: Types.Role) -> void: wins[winner] += 1)
+	for index: int in 3000:
+		votes.start()
+		for role: Types.Role in Types.PLAYABLE_ROLES:
+			votes.cast(role, role)
+	for role: Types.Role in wins:
+		check(absi(wins[role] - 1000) < 120, "%s выигрывает треть ничьих: %d" % [Types.ROLE_NAMES[role], wins[role]])
+
+
+func test_majority_beats_lot() -> void:
+	var session: Session = _voting()
+	session.request_pickup(M)
+	session.request_vote(M, D)
+	session.request_vote(D, D)
+	session.request_vote(B, B)
+	check(not session.votes.by_lot, "жребий не нужен")
+	check_equal(session.stats.get_level(D), 1, "победило большинство")
 	TestWorld.destroy(session)
 
 

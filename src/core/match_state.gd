@@ -71,7 +71,7 @@ func _on_enemy_died(_id: int, point: Vector3) -> void:
 
 
 func _on_vote_decided(winner: Types.Role) -> void:
-	if phase != Types.Phase.VOTING or winner == Types.Role.NONE:
+	if phase != Types.Phase.VOTING:
 		return
 	_session.stats.apply_upgrade(winner)
 	if kills >= rules.enemy_count:
