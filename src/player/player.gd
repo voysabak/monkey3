@@ -28,6 +28,7 @@ var down_until: float = -1.0
 var safe_until: float = -1.0
 ## Напарник-бот: уступает дорогу человеку, а не толкает его.
 var yields: bool = false
+var climber: Climber
 var _stepped: float = 0.0
 var _knock: Vector3 = Vector3.ZERO
 var _lift: float = 0.0
@@ -44,6 +45,7 @@ func setup(new_session: Session, new_role: Types.Role) -> void:
 	session = new_session
 	role = new_role
 	name = "Player%d" % role
+	climber = Climber.new(self)
 	collision_layer = 2
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -113,7 +115,7 @@ func is_down() -> bool:
 
 
 func attack() -> bool:
-	if is_down() or attack_cooldown_left() > 0.0:
+	if climber.is_up() or is_down() or attack_cooldown_left() > 0.0:
 		return false
 	_attack_ready_at = session.clock + session.stats.get_value(role, &"attack_cooldown")
 	var struck: Array[Monster] = []
@@ -132,6 +134,8 @@ func attack() -> bool:
 
 
 func dodge(direction: Vector3) -> bool:
+	if climber.is_up():
+		return climber.climb_down()
 	if is_down() or dodge_cooldown_left() > 0.0:
 		return false
 	direction.y = 0.0
@@ -144,7 +148,7 @@ func dodge(direction: Vector3) -> bool:
 
 ## Вызывается в момент удара монстра. true — урона нет.
 func resolve_incoming(attacker: Vector3, grace: float = 0.0) -> bool:
-	if airborne or session.clock < safe_until:
+	if airborne or climber.is_up() or session.clock < safe_until:
 		return true
 	return is_dodge_valid(session.clock - _dodge_started, session.stats.get_value(role, &"dodge_window") + grace,
 			_dodge_direction, attacker - global_position)
@@ -215,6 +219,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if airborne:
 		_fly(delta)
+		return
+	if climber.is_up():
+		climber.update(delta)
 		return
 	if session.clock < down_until:
 		velocity = Vector3.ZERO

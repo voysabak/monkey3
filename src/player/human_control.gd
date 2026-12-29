@@ -27,6 +27,7 @@ var player: Player
 var camera: Camera3D = Camera3D.new()
 ## Открыт экран с мышью: ходить и бить нельзя.
 var ui_open: bool = false
+var _eye: float = Player.EYE_HEIGHT
 var _bob: float = 0.0
 var _shake: float = 0.0
 var _roll: float = 0.0
@@ -59,7 +60,8 @@ func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
 	var speed: float = 0.0 if player.airborne else player.velocity.length()
 	_bob += speed * delta * 1.9
-	camera.position = Vector3(sin(_bob) * 0.03, Player.EYE_HEIGHT + absf(cos(_bob)) * 0.05, 0.0) \
+	_eye = lerpf(_eye, Climber.EYE_HEIGHT if player.climber.is_up() else Player.EYE_HEIGHT, minf(1.0, delta * 9.0))
+	camera.position = Vector3(sin(_bob) * 0.03, _eye + absf(cos(_bob)) * 0.05, 0.0) \
 			+ Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.12
 	# В полёте голова заваливается, лёжа видно пол.
 	var fallen: float = 1.0 if player.airborne else (0.6 if player.is_down() else 0.0)
@@ -109,7 +111,7 @@ func _key(key: Key) -> void:
 			direction = threat.escape_direction(player)
 		player.session.request_dodge(player.role, direction)
 	elif key == KEY_E:
-		if not player.session.request_pickup(player.role):
+		if not (player.session.request_pickup(player.role) or player.session.request_steal(player.role) or player.session.request_climb(player.role)):
 			use_requested.emit()
 	elif key == KEY_Q:
 		_place_marker()
@@ -144,11 +146,14 @@ func _place_marker() -> void:
 ## Точка на полу под прицелом, не дальше limit и не за стеной.
 func aim_point(limit: float = 18.0) -> Vector3:
 	if player.pitch < -0.02:
-		limit = minf(limit, Player.EYE_HEIGHT / tan(-player.pitch))
+		limit = minf(limit, (_eye + player.global_position.y) / tan(-player.pitch))
 	var point: Vector3 = player.global_position
 	var distance: float = 0.5
 	while distance <= limit:
 		var next: Vector3 = player.global_position + player.forward() * distance
+		if player.climber.is_up() and LevelInfo.to_cell(next) == player.climber.cell:
+			distance += 0.25
+			continue
 		if not player.session.level.is_walkable(next):
 			break
 		point = next

@@ -35,7 +35,7 @@ func disturb() -> void:
 func throw(role: Types.Role, point: Vector3) -> bool:
 	var from: Vector3 = _session.players[role].global_position
 	if role != Types.Role.MUTE or cooldown_left() > 0.0 or from.distance_to(point) > THROW_DISTANCE + 0.5 \
-			or not _session.level.has_line(from, point):
+			or not _session.level.has_line(from if not _session.players[role].climber.is_up() else _session.players[role].climber.footing, point):
 		return false
 	position = Vector3(point.x, 0.0, point.z)
 	var duration: float = _session.stats.get_value(role, &"lure_duration")

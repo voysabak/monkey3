@@ -52,6 +52,24 @@ func hear(_role: Types.Role, _point: Vector3) -> void:
 	pass
 
 
+## Есть ли что украсть.
+func can_be_robbed() -> bool:
+	return false
+
+
+func rob() -> void:
+	pass
+
+
+func facing() -> Vector3:
+	return Vector3.FORWARD
+
+
+## Смотрит ли на обезьяну: перед глазами вора поймает.
+func watches(player: Player, arc: float) -> bool:
+	return Player.is_in_cone(global_position, facing(), player.global_position, INF, arc)
+
+
 func escape_direction(player: Player) -> Vector3:
 	var away: Vector3 = player.global_position - global_position
 	away.y = 0.0

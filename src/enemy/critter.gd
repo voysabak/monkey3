@@ -2,7 +2,7 @@ class_name Critter
 extends Monster
 ## Мелкий монстр: бродит у гнезда, бежит на шум, кусает и отбегает. Бьют его все.
 
-enum State { WANDER, HUNT, WINDUP, REST, STUN, DEAD }
+enum State { WANDER, HUNT, WINDUP, REST, STUN, PANIC, DEAD }
 
 const RADIUS: float = 0.3
 const SPACING: float = 1.0
@@ -13,6 +13,8 @@ var state: State = State.WANDER
 var target: Types.Role = Types.Role.NONE
 var home: Vector3
 var windup_progress: float = 0.0
+## Без вставной челюсти не кусает: бегает и ищет её.
+var toothless: bool = false
 var _agent: PathAgent
 var _facing: float = 0.0
 var _until: float = 0.0
@@ -67,6 +69,8 @@ func receive_hit(role: Types.Role, damage: int) -> void:
 		EventBus.critter_died.emit(id, data.id, global_position)
 		return
 	_push = (global_position - session.players[role].global_position).normalized() * 7.0
+	if toothless:
+		return
 	_rest(0.5)
 	target = role
 
@@ -98,10 +102,12 @@ func _physics_process(delta: float) -> void:
 			_windup(delta)
 		State.REST:
 			_back_away(delta)
+		State.PANIC:
+			_panic(delta)
 		State.STUN:
 			velocity = Vector3.ZERO
 			if session.clock >= _until:
-				state = State.WANDER if target == Types.Role.NONE else State.HUNT
+				state = State.PANIC if toothless else State.WANDER if target == Types.Role.NONE else State.HUNT
 	var own: Vector3 = velocity
 	velocity += _push + _separation()
 	move_and_slide()
@@ -115,11 +121,31 @@ func _physics_process(delta: float) -> void:
 		_last_track = global_position
 
 
+func can_be_robbed() -> bool:
+	return not unseen and not toothless
+
+
+func rob() -> void:
+	toothless = true
+	windup_progress = 0.0
+	state = State.PANIC
+	_until = 0.0
+	EventBus.monster_robbed.emit(id, &"teeth")
+
+
+## Мечется вокруг в поисках зубов.
+func _panic(delta: float) -> void:
+	if session.clock > _until or global_position.distance_to(_goal) < 0.6:
+		_until = session.clock + 1.5
+		_goal = session.level.nearest_walkable(global_position + Vector3(session.rng.randf_range(-1, 1), 0, session.rng.randf_range(-1, 1)) * 5.0)
+	_move(_goal, data.speed, delta)
+
+
 func _wander(delta: float) -> void:
 	for role: Types.Role in session.players:
 		var player: Player = session.players[role]
 		if Player.is_in_cone(global_position, facing(), player.global_position, data.sight, data.sight_arc) \
-				and session.level.has_line(global_position, player.global_position):
+				and session.sees(global_position, player):
 			_notice(role)
 			return
 	if global_position.distance_to(_goal) > 0.8 and session.clock < _until:
@@ -133,7 +159,7 @@ func _wander(delta: float) -> void:
 
 func _hunt(delta: float) -> void:
 	var player: Player = session.players[target]
-	var clear: bool = session.level.has_line(global_position, player.global_position)
+	var clear: bool = session.sees(global_position, player)
 	if clear:
 		_seen_at = session.clock
 	elif session.clock - _seen_at > data.forget_after:

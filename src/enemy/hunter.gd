@@ -57,6 +57,7 @@ var _retreat_until: float = -1.0
 var _roar_pending: bool = false
 ## Когда кончится вдох перед атакой; отрицательное — ещё не вдыхал.
 var _tell_until: float = -1.0
+var robbed: bool = false
 ## Что задумал на вдохе.
 var _planned: StringName = &""
 var _charge_direction: Vector3
@@ -111,6 +112,21 @@ func hear(_role: Types.Role, point: Vector3) -> void:
 	if state == State.PATROL:
 		_patrol_point = session.level.nearest_walkable(point)
 		_state_until = -100.0
+
+
+## В заднем кармане у него банан.
+func can_be_robbed() -> bool:
+	return not robbed
+
+
+func watches(player: Player, arc: float) -> bool:
+	return not is_distracted() and state != State.STAGGER and super.watches(player, arc)
+
+
+func rob() -> void:
+	robbed = true
+	session.match_state.heal_team(session.players[Types.Role.MUTE].climber.balance.banana_health)
+	EventBus.monster_robbed.emit(id, &"banana")
 
 
 func noise_name() -> StringName:
@@ -282,10 +298,10 @@ func _chase(delta: float) -> void:
 		if best != Types.Role.NONE:
 			target = best
 	var player: Player = session.players[target]
-	if session.level.has_line(global_position, player.global_position):
+	if session.sees(global_position, player):
 		_last_seen_at = session.clock
 		_last_seen_point = player.global_position
-	elif session.clock - _last_seen_at < 1.5:
+	elif session.clock - _last_seen_at < 1.5 and not player.climber.is_up():
 		# Короткое время помнит, куда свернула цель.
 		_last_seen_point = player.global_position
 	elif session.clock - _last_seen_at > data.forget_after:
@@ -392,7 +408,7 @@ func _aim(attack: EnemyAttack, first: Player) -> Player:
 		if distance < attack.min_range or distance > attack.max_range:
 			continue
 		var width: float = RADIUS if attack.id in [&"leap", &"charge"] else 0.0
-		if not session.level.has_line(global_position, player.global_position, width):
+		if not session.sees(global_position, player, width):
 			continue
 		if player == first:
 			return first
@@ -576,7 +592,7 @@ func _in_zone(player: Player) -> bool:
 	if attack_id == &"throw" or attack_id == &"leap" and state == State.WINDUP:
 		from = leap_to
 	return Player.is_in_cone(from, facing(), player.global_position, reach, arc) \
-			and session.level.has_line(from, player.global_position)
+			and session.sees(from, player)
 
 
 func _resolve_attack() -> void:
@@ -646,7 +662,7 @@ func _pick_target() -> Types.Role:
 		var player: Player = session.players[role]
 		var distance: float = global_position.distance_to(player.global_position)
 		if distance > data.detect_range \
-				or not session.level.has_line(global_position, player.global_position):
+				or not session.sees(global_position, player):
 			continue
 		var score: float = distance
 		if session.nearest_teammate_distance(role) > ISOLATION_DISTANCE:

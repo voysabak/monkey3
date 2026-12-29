@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TrickBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/trick_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+hop_seconds = 0.45
+climb_reach = 2.4
+crawl_speed = 6.0
+squash_damage = 40
+squash_radius = 1.9
+shake_radius = 6.0
+steal_reach = 2.4
+caught_arc = 65.0
+steal_cooldown = 2.0
+banana_health = 1

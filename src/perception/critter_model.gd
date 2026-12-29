@@ -7,6 +7,7 @@ var _body: Node3D = Node3D.new()
 ## Обычный вид и контур, который видит только глухая.
 var _solid: Node3D = Node3D.new()
 var _ghost: Node3D = Node3D.new()
+var _teeth: Array[MeshInstance3D] = []
 var _walk: float = 0.0
 var _hurt: float = 0.0
 var _gone: float = 0.0
@@ -45,6 +46,7 @@ func _build() -> void:
 		for index: int in 7:
 			var tooth: MeshInstance3D = Shapes.cone(_solid, 0.017, 0.055, Vector3((index - 3) * 0.042, 0.255, -0.245 + absf(index - 3) * 0.018), Color(0.95, 0.92, 0.75))
 			tooth.rotation.x = PI
+			_teeth.append(tooth)
 	Shapes.set_layer(_solid, Types.LAYER_ACTORS)
 	Shapes.set_layer(_ghost, Types.LAYER_TRACKS)
 
@@ -58,6 +60,8 @@ func _process(delta: float) -> void:
 		_body.scale = Vector3(1.0 + _gone * 0.9, maxf(0.02, 1.0 - _gone), 1.0 + _gone * 0.9)
 		visible = _gone < 1.0
 		return
+	for tooth: MeshInstance3D in _teeth:
+		tooth.visible = not _critter.toothless
 	var speed: float = _critter.velocity.length()
 	_walk += speed * delta * 3.4
 	var rage: float = _critter.windup_progress

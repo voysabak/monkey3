@@ -5,7 +5,7 @@ extends Control
 signal announced
 
 const CONTROLS: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E взять / читать · N записки",
+	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E украсть / залезть / взять · N записки",
 	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
 	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · N записки",
 }
@@ -80,6 +80,8 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 	EventBus.shout_given.connect(func(shout: Types.Shout) -> void:
 		if _role != Types.Role.DEAF:
 			_hear(Types.Role.BLIND, SHOUT_WORDS[shout], 1.8))
+	EventBus.monster_robbed.connect(func(_id: int, what: StringName) -> void:
+		notice("Немая стащила банан! Отряд перекусил: +1 здоровье" if what == &"banana" else "Немая стащила вставную челюсть! Чихун больше не кусается", 2.5))
 	EventBus.critter_bit.connect(_on_bite)
 	EventBus.critter_died.connect(func(_id: int, kind: StringName, _point: Vector3) -> void:
 		if kind != &"fled":
@@ -250,10 +252,30 @@ func _draw() -> void:
 		_text(Vector2(middle.x, bottom - 26), "Крик:  " + SHOUTS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
+	elif _trick_hint() != "":
+		_text(middle + Vector2(0, 90), _trick_hint(), 22, Types.ROLE_COLORS[_role])
 	elif not Lore.nearest(human.player.global_position).is_empty():
 		_text(middle + Vector2(0, 90), "E — понюхать бумагу" if _role == Types.Role.BLIND else "E — прочитать", 20, UiKit.INK)
 	if session.clock < _announce_until and _role != Types.Role.DEAF:
 		_text(Vector2(middle.x, 158), "Громкоговоритель: «%s»" % _announce, 19, Color(0.75, 0.9, 0.8))
+
+
+## Что немая может сделать прямо здесь.
+func _trick_hint() -> String:
+	if _role != Types.Role.MUTE:
+		return ""
+	var climber: Climber = human.player.climber
+	match climber.place:
+		Climber.Place.PERCH:
+			return "E — спрыгнуть (мелких раздавит)"
+		Climber.Place.VENT:
+			return "W — ползти по трубе"
+		Climber.Place.HOP:
+			return ""
+	var victim: Monster = session.steal_target(_role)
+	if victim != null:
+		return "E — стащить банан" if victim is Hunter else "E — стащить челюсть"
+	return {&"perch": "E — залезть", &"vent": "E — в вентиляцию"}.get(climber.offer(), "")
 
 
 ## Имя и здоровье босса с засечками фаз.

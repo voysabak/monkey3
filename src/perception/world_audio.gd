@@ -70,6 +70,7 @@ func _connect_events() -> void:
 		_play(&"critical", _session.hunter.global_position, 5.0))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void:
 		_play(&"death", _session.hunter.global_position, 8.0))
+	EventBus.monster_robbed.connect(func(id: int, _what: StringName) -> void: _at_critter(&"squeak", id, 2.0))
 	EventBus.critter_noticed.connect(func(id: int) -> void: _at_critter(&"squeak", id, 0.0))
 	EventBus.critter_windup.connect(func(id: int, _target: Types.Role, _seconds: float) -> void: _at_critter(&"sniff", id, 2.0))
 	EventBus.critter_bit.connect(func(id: int, target: Types.Role, avoided: bool) -> void:

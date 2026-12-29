@@ -55,6 +55,15 @@ func _play(role: Types.Role) -> void:
 		await _tap(KEY_7)
 		_check(me.gesture == Types.Gesture.DANGER, "жест «берегись»")
 	if role == Types.Role.MUTE:
+		var stood: Vector3 = me.global_position
+		me.global_position = LevelInfo.to_world(Vector2i(3, 4))
+		await _tap(KEY_E)
+		await _wait(0.6)
+		_check(me.climber.place == Climber.Place.PERCH, "E — залезла на шкаф")
+		await _tap(KEY_E)
+		await _wait(0.6)
+		_check(not me.climber.is_up(), "E — спрыгнула")
+		me.global_position = stood
 		await _tap(KEY_R)
 		_check(game.session.lure.is_active(), "R бросает игрушку")
 	elif role == Types.Role.DEAF:
