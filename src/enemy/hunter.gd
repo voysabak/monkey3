@@ -58,6 +58,10 @@ var _roar_pending: bool = false
 ## Когда кончится вдох перед атакой; отрицательное — ещё не вдыхал.
 var _tell_until: float = -1.0
 var robbed: bool = false
+## Броня: пока трещина закрыта, удары почти не вредят.
+var armored: bool = true
+var _open_until: float = -1.0
+var _crack_hits: int = 0
 ## Что задумал на вдохе.
 var _planned: StringName = &""
 var _charge_direction: Vector3
@@ -118,9 +122,9 @@ func hear(_role: Types.Role, point: Vector3) -> void:
 		_state_until = -100.0
 
 
-## В заднем кармане у него банан.
+## Со спины срывается пластина брони, а в первый раз ещё и банан из кармана.
 func can_be_robbed() -> bool:
-	return not robbed
+	return armored and not is_open() or not robbed
 
 
 func watches(player: Player, arc: float) -> bool:
@@ -128,6 +132,13 @@ func watches(player: Player, arc: float) -> bool:
 
 
 func rob() -> void:
+	if armored and not is_open():
+		_open_until = session.clock + data.crack_seconds
+		_crack_hits = data.crack_hits
+		_change_weak_side()
+		EventBus.armor_torn.emit(id)
+	if robbed:
+		return
 	robbed = true
 	session.match_state.heal_team(session.players[Types.Role.MUTE].climber.balance.banana_health)
 	EventBus.monster_robbed.emit(id, &"banana")
@@ -169,18 +180,43 @@ func _change_weak_side() -> void:
 func take_attack(role: Types.Role, damage: int, from: Vector3) -> void:
 	if not is_alive():
 		return
-	if is_weak_from(from):
+	var struck_crack: bool = is_open() and is_weak_from(from)
+	if struck_crack:
 		damage = int(damage * data.critical_multiplier)
 		EventBus.enemy_critical.emit(id, role)
-		_change_weak_side()
+		if armored:
+			_crack_hits -= 1
+			if _crack_hits <= 0:
+				_close_crack()
+		else:
+			_change_weak_side()
 	session.lure.disturb()
 	var recoil: Vector3 = global_position - from
 	recoil.y = 0.0
 	_shove = recoil.normalized() * damage * 0.03
-	receive_hit(role, damage)
+	if struck_crack:
+		_wound(role, damage)
+	else:
+		receive_hit(role, damage)
 
 
 func receive_hit(role: Types.Role, damage: int) -> void:
+	if armored and is_alive():
+		damage = maxi(1, int(damage * data.armor_factor))
+		EventBus.brute_shrugged.emit(id)
+	_wound(role, damage)
+
+
+func is_open() -> bool:
+	return not armored or session.clock < _open_until
+
+
+func _close_crack() -> void:
+	_open_until = -1.0
+	EventBus.armor_grown.emit(id)
+
+
+func _wound(role: Types.Role, damage: int) -> void:
 	if not is_alive():
 		return
 	health = maxi(0, health - damage)
@@ -225,7 +261,10 @@ func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> boo
 func _physics_process(delta: float) -> void:
 	if not is_alive() or not session.is_running():
 		return
-	if session.clock >= _weak_until:
+	if armored:
+		if _open_until > 0.0 and session.clock >= _open_until:
+			_close_crack()
+	elif session.clock >= _weak_until:
 		_change_weak_side()
 	if is_distracted():
 		_investigate(delta)

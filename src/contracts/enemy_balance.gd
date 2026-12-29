@@ -22,6 +22,11 @@ extends Resource
 @export var forget_after: float
 @export var critical_multiplier: float
 @export var weak_spot_seconds: float
+## Доля урона, которая проходит сквозь броню и мимо трещины (Q-07).
+@export var armor_factor: float
+## Сколько секунд открыта трещина под сорванной пластиной и сколько ударов она выдержит.
+@export var crack_seconds: float
+@export var crack_hits: int
 ## Промах монстра открывает его дольше обычного: награда за додж.
 @export var miss_stagger: float
 ## Ниже этой доли здоровья монстр в ярости.

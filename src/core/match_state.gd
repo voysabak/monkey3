@@ -46,7 +46,7 @@ func _begin_hunt() -> void:
 	elif stage() == &"brute":
 		_session.spawn_brute()
 	else:
-		_session.spawn_hunter(kills + 1)
+		_session.spawn_hunter(1 if stages.count(&"boss") == 1 else kills + 1)
 	_session.spawn_escort(escorts[mini(kills, escorts.size() - 1)])
 
 

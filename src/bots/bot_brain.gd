@@ -35,6 +35,7 @@ var _ability_at: float = 0.0
 ## Куда вести: сказала глухая, крикнула слепая или услышала сама.
 var _known: Vector3 = Vector3.INF
 var _throw_at: float = 0.0
+var _side_at: float = 0.0
 var _call_at: float = 0.0
 var _plan_until: float = -1.0
 var _trap: int = 0
@@ -225,7 +226,7 @@ func _do_trick() -> bool:
 			return true
 		return false
 	var spot: Vector3 = hunter.global_position - hunter.facing() * 1.8
-	if hunter.robbed or not hunter.is_fighting() or hunter.windup_progress > 0.0 or session.clock - _fight_since < 3.0 \
+	if not hunter.can_be_robbed() or not hunter.is_fighting() or hunter.windup_progress > 0.0 or session.clock - _fight_since < 3.0 \
 			or player.global_position.distance_to(spot) > 9.0 or not session.level.is_walkable(spot):
 		return false
 	_walk(spot)
@@ -293,6 +294,8 @@ func _fight() -> void:
 	player.look_toward(point, 0.2)
 	if player.role == Types.Role.DEAF and session.clock - _fight_since > 1.0:
 		session.request_combat_marker(player.role)
+	if player.role == Types.Role.DEAF and _call_side(hunter):
+		return
 	if player.role == Types.Role.MUTE:
 		if _fight_since == session.clock:
 			session.request_gesture(player.role, Types.Gesture.STOP)
@@ -354,9 +357,6 @@ func _fight_as_blind() -> void:
 	var spot: Vector3 = point + (player.global_position - point).normalized() * 2.0
 	if commanded:
 		spot = point + _ordered_side() * 2.0
-	elif human != Types.Role.DEAF and (hunter.is_distracted() or hunter.state == Hunter.State.STAGGER):
-		# Глухая-напарница подсказала слабое место.
-		spot = point + hunter.weak_direction() * 2.0
 	if not session.level.is_walkable(spot):
 		spot = point
 	if player.global_position.distance_to(spot) > 0.4 and (commanded or player.global_position.distance_to(point) > 2.1 or spot != point):
@@ -375,6 +375,30 @@ func _fight_as_blind() -> void:
 		# Без приказа и метки слепая бьёт неуверенно: наводка глухой ускоряет бой.
 		var marked: bool = session.markers.is_active(Types.MarkerKind.COMBAT)
 		_swing_at = session.clock + (session.rng.randf_range(1.3, 2.0) if marked else session.rng.randf_range(2.8, 4.0))
+
+
+## Глухая видит трещину и говорит слепой, с какой стороны заходить. true — сама ищет место, откуда видно.
+func _call_side(hunter: Hunter) -> bool:
+	if not hunter.is_open() or session.is_dark():
+		return false
+	var view: Vector3 = hunter.global_position - player.global_position
+	view.y = 0.0
+	view = view.normalized()
+	var weak: Vector3 = hunter.weak_direction()
+	if weak.dot(view) < -0.6:
+		# Трещина смотрит на саму глухую: такой команды нет, обходит монстра.
+		var spot: Vector3 = hunter.global_position + weak.rotated(Vector3.UP, PI * 0.5) * 5.0
+		if session.level.is_walkable(spot):
+			_walk(spot, false)
+			return true
+	if session.clock >= _side_at:
+		_side_at = session.clock + 0.8
+		var side: float = weak.dot(view.cross(Vector3.UP))
+		var command: Types.Command = Types.Command.BEHIND
+		if absf(side) > 0.6:
+			command = Types.Command.RIGHT if side > 0.0 else Types.Command.LEFT
+		session.request_command(player.role, command)
+	return false
 
 
 ## Идёт вокруг монстра, а не сквозь него.
@@ -660,6 +684,7 @@ func _guide_attack(blind: Player, hunter: Hunter) -> void:
 		EventBus.bot_pointed.emit(point)
 		_say("Темно! Бей ты, свет вернётся!", 1.3)
 		return
+	open = open and hunter.is_open()
 	if open and not hunter.is_weak_from(blind.global_position) \
 			and session.level.is_walkable(point + hunter.weak_direction() * 2.0):
 		var spot: Vector3 = point + hunter.weak_direction() * 2.0
@@ -673,7 +698,7 @@ func _guide_attack(blind: Player, hunter: Hunter) -> void:
 		_say("Он %s! Повернись!" % {"направо": "справа", "налево": "слева", "назад": "сзади"}[side], 0.9)
 	elif distance > 2.8:
 		_say("Он прямо, %d шага!" % roundi(distance / 0.9), 0.9)
-	elif hunter.is_weak_from(blind.global_position):
+	elif hunter.is_open() and hunter.is_weak_from(blind.global_position):
 		_say("Трещина прямо перед тобой! БЕЙ!", 0.8)
 	else:
 		_say("Бей!", 0.9)

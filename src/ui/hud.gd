@@ -36,9 +36,19 @@ const STUN_TEXT: Dictionary[StringName, String] = {
 	&"crash": "Врезался в стену! Бейте, пока оглушён",
 }
 const ROBBED: Dictionary[StringName, String] = {
-	&"banana": "Немая стащила банан! Отряд перекусил: +1 здоровье",
+	&"banana": "Пластина сорвана, и банан из кармана наш: +1 здоровье!",
 	&"teeth": "Немая стащила вставную челюсть! Чихун больше не кусается",
 	&"badge": "Немая сорвала бейдж! T — бросьте его, и Завхоз пойдёт искать",
+}
+const ARMOR_TEXT: Dictionary[Types.Role, String] = {
+	Types.Role.MUTE: "Броня! Зайдите ему за спину и сорвите пластину — E",
+	Types.Role.DEAF: "Броня! Отвлеките его, пусть немая сорвёт пластину со спины",
+	Types.Role.BLIND: "Звенит, как броня! Отвлеките его, пусть немая подкрадётся",
+}
+const TORN_TEXT: Dictionary[Types.Role, String] = {
+	Types.Role.MUTE: "Пластина сорвана! Где трещина — видит глухая",
+	Types.Role.DEAF: "Пластина сорвана! Найдите трещину и скажите слепой: 3 слева, 4 справа, 5 сзади",
+	Types.Role.BLIND: "Броня треснула! Слушайте глухую, она видит, куда бить",
 }
 const BRUTE_TEXT: Dictionary[Types.Role, String] = {
 	Types.Role.MUTE: "Завхоза не победить силой. Сорвите бейдж со спины и бросьте в полосатый круг",
@@ -96,9 +106,11 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 		notice(ROBBED[what], 2.8))
 	EventBus.critter_bit.connect(_on_bite)
 	EventBus.brute_shrugged.connect(func(_id: int) -> void:
-		if session.clock > _shrug_at:
+		if session.clock > _shrug_at and (session.brute() != null or not session.hunter.is_open()):
 			_shrug_at = session.clock + 6.0
-			notice("Ему щекотно! Заманите его в полосатый круг и дёрните рычаг", 2.8))
+			notice("Ему щекотно! Заманите его в полосатый круг и дёрните рычаг" if session.brute() != null else ARMOR_TEXT[_role], 2.8))
+	EventBus.armor_torn.connect(func(_id: int) -> void: notice(TORN_TEXT[_role], 3.0))
+	EventBus.armor_grown.connect(func(_id: int) -> void: notice("Пластина наросла снова", 1.8))
 	EventBus.trap_fired.connect(_on_trap)
 	EventBus.critter_died.connect(func(_id: int, kind: StringName, _point: Vector3) -> void:
 		if kind == &"caretaker":
@@ -311,7 +323,7 @@ func _trick_hint() -> String:
 			return ""
 	var victim: Monster = session.steal_target(_role)
 	if victim != null:
-		return "E — стащить банан" if victim is Hunter else ("E — сорвать бейдж" if victim is Brute else "E — стащить челюсть")
+		return "E — сорвать пластину" if victim is Hunter else ("E — сорвать бейдж" if victim is Brute else "E — стащить челюсть")
 	return {&"box": "E — спрятаться в коробку", &"perch": "E — залезть", &"vent": "E — в вентиляцию"}.get(climber.offer(), "")
 
 
@@ -328,7 +340,7 @@ func _draw_boss() -> void:
 		return
 	var bar := Rect2(size.x * 0.5 - 270, 108, 540, 13)
 	var part: float = float(hunter.health) / hunter.data.max_health
-	_text(Vector2(size.x * 0.5, 101), BOSS_NAMES[mini(hunter.id, 3) - 1], 19, Color(1.0, 0.45, 0.35))
+	_text(Vector2(size.x * 0.5, 101), BOSS_NAMES[mini(hunter.id, 3) - 1] + (" · БРОНЯ" if not hunter.is_open() else " · ТРЕЩИНА ОТКРЫТА"), 19, Color(1.0, 0.45, 0.35))
 	draw_rect(bar.grow(3), Color(0, 0, 0, 0.65))
 	var color: Color = [Color(0.75, 0.12, 0.1), Color(0.9, 0.35, 0.05), Color(1.0, 0.1, 0.25)][hunter.phase - 1]
 	if hunter.phase == 3:

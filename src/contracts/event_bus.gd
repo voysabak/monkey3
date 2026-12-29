@@ -41,6 +41,9 @@ signal player_climbed(role: Types.Role, up: bool)
 signal monster_robbed(id: int, what: StringName)
 signal trap_pulled(index: int, by: Types.Role)
 signal trap_fired(index: int)
+## Немая сорвала пластину с босса: трещина открыта. Потом пластина нарастает снова.
+signal armor_torn(enemy_id: int)
+signal armor_grown(enemy_id: int)
 ## Большому монстру обычный удар нипочём.
 signal brute_shrugged(id: int)
 signal weapon_taken(role: Types.Role, kind: StringName)
