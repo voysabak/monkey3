@@ -6,7 +6,10 @@ var rules: MatchBalance = load("res://data/match.tres") as MatchBalance
 var phase: Types.Phase = Types.Phase.LOBBY
 var team_health: int
 var time_left: float
+## Сколько охот позади.
 var kills: int = 0
+var stages: Array[StringName] = []
+var escorts: Array[int] = []
 var victory: bool = false
 var end_reason: StringName = &""
 var _session: Session
@@ -16,13 +19,32 @@ func _init(session: Session) -> void:
 	_session = session
 	team_health = rules.team_health
 	time_left = rules.time_limit
-	EventBus.enemy_died.connect(_on_enemy_died)
+	stages = rules.stages.duplicate()
+	escorts = rules.escorts.duplicate()
+	EventBus.enemy_died.connect(func(_id: int, point: Vector3) -> void:
+		if stage() == &"boss":
+			_finish_hunt(point))
+	EventBus.swarm_cleared.connect(func(point: Vector3) -> void:
+		if stage() == &"swarm":
+			_finish_hunt(point))
 	session.votes.decided.connect(_on_vote_decided)
 
 
 func start() -> void:
+	_begin_hunt()
+
+
+func stage() -> StringName:
+	return stages[mini(kills, stages.size() - 1)]
+
+
+func _begin_hunt() -> void:
 	_set_phase(Types.Phase.HUNT)
-	_session.spawn_hunter(kills + 1)
+	if stage() == &"swarm":
+		_session.spawn_swarm(rules.swarm)
+	else:
+		_session.spawn_hunter(kills + 1)
+	_session.spawn_escort(escorts[mini(kills, escorts.size() - 1)])
 
 
 func is_running() -> bool:
@@ -62,10 +84,11 @@ func players_in_airlock() -> int:
 	return count
 
 
-func _on_enemy_died(_id: int, point: Vector3) -> void:
+func _finish_hunt(point: Vector3) -> void:
 	if phase != Types.Phase.HUNT:
 		return
 	kills += 1
+	_session.scatter()
 	_set_phase(Types.Phase.LOOT)
 	_session.spawn_loot(kills, point)
 
@@ -74,11 +97,10 @@ func _on_vote_decided(winner: Types.Role) -> void:
 	if phase != Types.Phase.VOTING:
 		return
 	_session.stats.apply_upgrade(winner)
-	if kills >= rules.enemy_count:
+	if kills >= stages.size():
 		_set_phase(Types.Phase.EVACUATION)
 	else:
-		_set_phase(Types.Phase.HUNT)
-		_session.spawn_hunter(kills + 1)
+		_begin_hunt()
 
 
 func _finish(won: bool, reason: StringName) -> void:

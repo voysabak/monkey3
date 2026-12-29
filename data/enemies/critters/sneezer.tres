@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CritterBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/critter_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sneezer"
+title = "Чихун"
+health = 40
+damage = 1
+speed = 4.8
+acceleration = 16.0
+windup = 0.7
+bite_range = 1.7
+pause = 2.6
+sight = 9.0
+sight_arc = 80.0
+forget_after = 5.0
+unseen = false
+quiet = false
+reveal = 0.0

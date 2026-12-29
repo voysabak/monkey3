@@ -5,6 +5,10 @@ extends Node3D
 
 const PICKUP_DISTANCE: float = 2.2
 const GESTURE_SECONDS: float = 1.8
+## На сколько метров монстры слышат обезьян. Немую не слышат никогда.
+const STEP_NOISE: float = 7.0
+const HIT_NOISE: float = 9.0
+const VOICE_NOISE: float = 14.0
 
 var clock: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -17,6 +21,9 @@ var lure: Lure
 var match_state: MatchState
 var players: Dictionary[Types.Role, Player] = {}
 var hunter: Hunter
+## Все монстры, кроме Охотника. Убитые остаются, пока не растает их вид.
+var others: Array[Monster] = []
+var _next_id: int = 100
 ## Где монстр наследил в последний раз. INF — следов ещё нет.
 var last_track: Vector3 = Vector3.INF
 var loot_id: int = 0
@@ -35,6 +42,7 @@ func setup() -> void:
 	abilities = AbilityService.new(self)
 	match_state = MatchState.new(self)
 	EventBus.track_left.connect(func(point: Vector3, _direction: Vector3, _age: float) -> void: last_track = point)
+	EventBus.critter_died.connect(_on_critter_died)
 	add_child(LevelBuilder.build(level))
 	var spawn: Vector3 = level.room_center(LevelInfo.AIRLOCK)
 	for index: int in Types.PLAYABLE_ROLES.size():
@@ -81,6 +89,75 @@ func nearest_teammate_distance(role: Types.Role) -> float:
 	return best
 
 
+func monsters() -> Array[Monster]:
+	var living: Array[Monster] = []
+	if hunter != null and hunter.is_alive():
+		living.append(hunter)
+	for other: Monster in others:
+		if other.is_alive():
+			living.append(other)
+	return living
+
+
+func nearest_monster(point: Vector3) -> Monster:
+	var best: Monster = null
+	for monster: Monster in monsters():
+		if best == null or point.distance_to(monster.global_position) < point.distance_to(best.global_position):
+			best = monster
+	return best
+
+
+func critters_left() -> int:
+	return others.filter(func(monster: Monster) -> bool: return monster is Critter and monster.is_alive()).size()
+
+
+## Шум обезьяны слышат все монстры в радиусе.
+func make_noise(role: Types.Role, reach: float) -> void:
+	if role == Types.Role.MUTE:
+		return
+	var point: Vector3 = players[role].global_position
+	for monster: Monster in monsters():
+		if monster.global_position.distance_to(point) <= reach:
+			monster.hear(role, point)
+
+
+## Гнездо мелких в изоляторе.
+func spawn_swarm(kinds: Array[StringName]) -> void:
+	var nest: Vector3 = level.room_center(LevelInfo.ISOLATOR)
+	for index: int in kinds.size():
+		var angle: float = TAU * index / kinds.size()
+		_spawn_critter(kinds[index], nest + Vector3(cos(angle), 0, sin(angle)) * 4.0)
+	_old_tracks(nest)
+
+
+## Тихони приходят вместе с монстром и держатся неподалёку от него.
+func spawn_escort(count: int) -> void:
+	for index: int in count:
+		_spawn_critter(&"whisper", (hunter.global_position if hunter != null else level.room_center(LevelInfo.HUB)) + Vector3(3.0 - index * 6.0, 0, 2.0))
+
+
+func _spawn_critter(kind: StringName, point: Vector3) -> void:
+	var critter := Critter.new()
+	_next_id += 1
+	critter.setup(self, _next_id, kind, level.nearest_walkable(point))
+	others.append(critter)
+	add_child(critter)
+	EventBus.monster_spawned.emit(critter)
+
+
+## Охота кончилась: уцелевшие мелкие разбегаются.
+func scatter() -> void:
+	for monster: Monster in others:
+		if monster.is_alive():
+			monster.health = 0
+			EventBus.critter_died.emit(monster.id, &"fled", monster.global_position)
+
+
+func _on_critter_died(_id: int, kind: StringName, point: Vector3) -> void:
+	if kind != &"fled" and match_state.phase == Types.Phase.HUNT and critters_left() == 0:
+		EventBus.swarm_cleared.emit(point)
+
+
 ## Первый — в изоляторе, следующие — на складе. Если там стоят игроки, то в реакторе.
 func spawn_hunter(number: int) -> void:
 	var room: StringName = LevelInfo.ISOLATOR if number == 1 else LevelInfo.STORAGE
@@ -93,6 +170,7 @@ func spawn_hunter(number: int) -> void:
 	hunter.setup(self, number, level.room_center(room))
 	hunter.name = "Hunter%d" % number
 	add_child(hunter)
+	EventBus.monster_spawned.emit(hunter)
 	_old_tracks(hunter.global_position)
 
 
@@ -110,7 +188,10 @@ func spawn_loot(id: int, point: Vector3) -> void:
 
 
 func request_attack(role: Types.Role) -> bool:
-	return _can_act() and players[role].attack()
+	if not _can_act() or not players[role].attack():
+		return false
+	make_noise(role, HIT_NOISE)
+	return true
 
 
 func request_dodge(role: Types.Role, direction: Vector3) -> bool:
@@ -160,6 +241,7 @@ func request_command(role: Types.Role, command: Types.Command) -> bool:
 	if not _can_act() or role != Types.Role.DEAF:
 		return false
 	EventBus.command_given.emit(command)
+	make_noise(role, VOICE_NOISE)
 	return true
 
 
@@ -168,6 +250,7 @@ func request_shout(role: Types.Role, shout: Types.Shout) -> bool:
 	if not _can_act() or role != Types.Role.BLIND:
 		return false
 	EventBus.shout_given.emit(shout)
+	make_noise(role, VOICE_NOISE)
 	return true
 
 

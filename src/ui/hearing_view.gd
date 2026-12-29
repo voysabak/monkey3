@@ -44,7 +44,7 @@ func setup(new_session: Session, new_player: Player) -> void:
 
 
 func _on_noise(source: StringName, point: Vector3, loudness: float) -> void:
-	if source == StringName(str(player.role)):
+	if source == StringName(str(player.role)) or loudness <= 0.0:
 		return
 	var strength: float = loudness * (1.0 - player.global_position.distance_to(point) / HEARING.get(source, 14.0))
 	if strength <= 0.0:
@@ -87,6 +87,8 @@ func _draw_noises() -> void:
 			color = Color(1.0, 0.85, 0.3)
 		elif source == &"loot":
 			color = Color(1.0, 0.8, 0.25)
+		elif source.begins_with("m"):
+			color = Color(1.0, 0.55, 0.15)
 		elif source != &"hunter":
 			color = Types.ROLE_COLORS[int(String(source)) as Types.Role]
 		var angle: float = screen_angle(noise.point)

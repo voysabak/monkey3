@@ -37,7 +37,7 @@ static func attach(session: Session, model: Node3D, source: StringName, color: C
 
 
 func _on_noise(source: StringName, point: Vector3, loudness: float) -> void:
-	if source != _source:
+	if source != _source or loudness <= 0.0:
 		return
 	var distance: float = point.distance_to(_session.players[Types.Role.BLIND].global_position)
 	level = maxf(level, clampf((1.0 - distance / HEARING) * (0.6 + loudness), 0.0, 0.8))

@@ -131,8 +131,8 @@ func _process(delta: float) -> void:
 	if _time > _blink_at:
 		_blink_at = _time + (0.25 if randf() < 0.2 else randf_range(1.8, 4.5))
 	var closed: float = clampf((_blink_at - _time - 0.12) * 12.0, 0.08, 1.0)
-	var hunter: Hunter = _player.session.hunter
-	var scared: bool = hunter != null and hunter.is_alive() and _player.global_position.distance_to(hunter.global_position) < 6.0
+	var threat: Monster = _player.session.nearest_monster(_player.global_position)
+	var scared: bool = threat != null and _player.global_position.distance_to(threat.global_position) < 6.0
 	for eye: Node3D in _eyes:
 		eye.scale = Vector3(1, closed, 1) * (1.12 if scared else 1.0)
 	_head.rotation = Vector3(sin(_time * 1.3) * 0.04, sin(_time * 0.7) * 0.18, sin(_time * 1.9) * 0.07)

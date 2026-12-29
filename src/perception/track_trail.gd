@@ -25,6 +25,8 @@ func _on_track(point: Vector3, direction: Vector3, age: float) -> void:
 	var mark := Node3D.new()
 	add_child(mark)
 	mark.position = point + Vector3.UP * 0.03
+	# Мелкие монстры оставляют маленькие следы.
+	mark.scale = Vector3.ONE * clampf(direction.length() / 1.7, 0.4, 1.0)
 	mark.rotation.y = atan2(-direction.x, -direction.z)
 	var side: float = -0.3 if _left else 0.3
 	Shapes.ball(mark, Vector3(0.34, 0.02, 0.5), Vector3(side, 0, 0), Color.WHITE)

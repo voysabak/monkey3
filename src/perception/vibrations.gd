@@ -25,6 +25,8 @@ func _on_noise(source: StringName, point: Vector3, loudness: float) -> void:
 	# Рычание пол не трясёт — только шаги.
 	if source == &"hunter" and loudness >= 1.0:
 		_ripple(point, 2.2)
+	elif source.begins_with("m"):
+		_ripple(point, 0.9)
 
 
 func _ripple(point: Vector3, size: float) -> void:

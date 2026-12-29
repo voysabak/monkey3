@@ -1,5 +1,5 @@
 class_name Hunter
-extends CharacterBody3D
+extends Monster
 ## Охотник: ждёт, замечает, преследует отставшего, замахивается и бьёт.
 
 enum State { PATROL, CHASE, WINDUP, STAGGER, DEAD, CHARGE }
@@ -17,9 +17,7 @@ const IMPACTS: Dictionary[StringName, float] = {
 	&"slam": 0.6, &"stomp": 1.1, &"leap": 1.1, &"throw": 0.9, &"roar": 0.7,
 }
 
-var id: int
 var state: State = State.PATROL
-var health: int
 var target: Types.Role = Types.Role.NONE
 var data: EnemyBalance
 ## Доля пройденного замаха, для анимации.
@@ -38,7 +36,6 @@ var stun_kind: StringName = &""
 var leap_progress: float = 0.0
 var leap_to: Vector3
 
-var _session: Session
 var _agent: PathAgent
 var _facing: float = 0.0
 var _state_until: float = 0.0
@@ -71,8 +68,8 @@ var _push: Vector3 = Vector3.ZERO
 var _stun_ready_at: float = 0.0
 
 
-func setup(session: Session, new_id: int, spawn: Vector3) -> void:
-	_session = session
+func setup(new_session: Session, new_id: int, spawn: Vector3) -> void:
+	session = new_session
 	id = new_id
 	data = load("res://data/enemies/hunter.tres") as EnemyBalance
 	health = data.max_health
@@ -106,16 +103,27 @@ func facing() -> Vector3:
 
 
 func windup_left() -> float:
-	return maxf(0.0, _state_until - _session.clock) if state == State.WINDUP else 0.0
+	return maxf(0.0, _state_until - session.clock) if state == State.WINDUP else 0.0
+
+
+## На шум идёт проверять, если пока никого не видит.
+func hear(_role: Types.Role, point: Vector3) -> void:
+	if state == State.PATROL:
+		_patrol_point = session.level.nearest_walkable(point)
+		_state_until = -100.0
+
+
+func noise_name() -> StringName:
+	return &"hunter"
 
 
 func is_seen_by(role: Types.Role) -> bool:
-	return _session.level.has_line(_session.players[role].global_position, global_position)
+	return session.level.has_line(session.players[role].global_position, global_position)
 
 
 ## Идёт ли монстр на приманку: в этот момент он не смотрит на игроков.
 func is_distracted() -> bool:
-	return state in [State.PATROL, State.CHASE] and _session.lure.attracts(global_position)
+	return state in [State.PATROL, State.CHASE] and session.lure.attracts(global_position)
 
 
 ## Направление от монстра к открытому боку.
@@ -133,8 +141,8 @@ func is_weak_from(point: Vector3) -> bool:
 
 
 func _change_weak_side() -> void:
-	weak_side = ((weak_side + _session.rng.randi_range(1, 2)) % 3) as Types.Side
-	_weak_until = _session.clock + data.weak_spot_seconds
+	weak_side = ((weak_side + session.rng.randi_range(1, 2)) % 3) as Types.Side
+	_weak_until = session.clock + data.weak_spot_seconds
 
 
 ## Удар игрока с его места: в слабое место — вдвое больнее.
@@ -145,7 +153,7 @@ func take_attack(role: Types.Role, damage: int, from: Vector3) -> void:
 		damage = int(damage * data.critical_multiplier)
 		EventBus.enemy_critical.emit(id, role)
 		_change_weak_side()
-	_session.lure.disturb()
+	session.lure.disturb()
 	var recoil: Vector3 = global_position - from
 	recoil.y = 0.0
 	_shove = recoil.normalized() * damage * 0.03
@@ -158,7 +166,7 @@ func receive_hit(role: Types.Role, damage: int) -> void:
 	health = maxi(0, health - damage)
 	EventBus.enemy_damaged.emit(id, role, damage)
 	if role == Types.Role.BLIND:
-		_session.strike_in_dark()
+		session.strike_in_dark()
 	if health == 0:
 		state = State.DEAD
 		velocity = Vector3.ZERO
@@ -178,7 +186,7 @@ func receive_hit(role: Types.Role, damage: int) -> void:
 
 ## Способности обезьян сбивают монстра с толку и прерывают замах.
 func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> bool:
-	if not is_alive() or _session.clock < _stun_ready_at or state == State.CHARGE \
+	if not is_alive() or session.clock < _stun_ready_at or state == State.CHARGE \
 			or attack_id == &"leap" and leap_progress > 0.0:
 		return false
 	state = State.STAGGER
@@ -187,7 +195,7 @@ func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> boo
 	windup_progress = 0.0
 	leap_progress = 0.0
 	_push = push
-	_state_until = _session.clock + seconds
+	_state_until = session.clock + seconds
 	_stun_ready_at = _state_until + data.stun_immunity
 	_attack_ready_at = maxf(_attack_ready_at, _state_until + 0.4)
 	EventBus.enemy_stunned.emit(id, kind, seconds)
@@ -195,9 +203,9 @@ func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> boo
 
 
 func _physics_process(delta: float) -> void:
-	if not is_alive() or not _session.is_running():
+	if not is_alive() or not session.is_running():
 		return
-	if _session.clock >= _weak_until:
+	if session.clock >= _weak_until:
 		_change_weak_side()
 	if is_distracted():
 		_investigate(delta)
@@ -218,7 +226,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity = _push
 			_push = _push.move_toward(Vector3.ZERO, delta * 26.0)
-			if _session.clock >= _state_until:
+			if session.clock >= _state_until:
 				stun_kind = &""
 				state = State.PATROL if target == Types.Role.NONE else State.CHASE
 	_finish_step()
@@ -239,13 +247,13 @@ func _finish_step() -> void:
 
 
 func _investigate(delta: float) -> void:
-	var point: Vector3 = _session.lure.position
+	var point: Vector3 = session.lure.position
 	if global_position.distance_to(point) > 1.2:
 		_move(point, data.chase_speed, delta)
 	else:
 		_brake(delta)
 	if state == State.CHASE:
-		_last_seen_at = _session.clock
+		_last_seen_at = session.clock
 
 
 func _patrol(delta: float) -> void:
@@ -254,13 +262,13 @@ func _patrol(delta: float) -> void:
 		_notice(seen)
 		return
 	if global_position.distance_to(_patrol_point) < 0.8:
-		if _state_until < _session.clock - 3.0:
-			_state_until = _session.clock + _session.rng.randf_range(0.5, 2.0)
-		elif _session.clock >= _state_until:
+		if _state_until < session.clock - 3.0:
+			_state_until = session.clock + session.rng.randf_range(0.5, 2.0)
+		elif session.clock >= _state_until:
 			# Обходит всю лабораторию, поэтому искать его надо по следам.
 			var rooms: Array[StringName] = LevelInfo.ROOMS.keys()
 			rooms.erase(LevelInfo.AIRLOCK)
-			_patrol_point = _session.level.room_center(rooms[_session.rng.randi_range(0, rooms.size() - 1)])
+			_patrol_point = session.level.room_center(rooms[session.rng.randi_range(0, rooms.size() - 1)])
 			_state_until = -100.0
 		_brake(delta)
 		return
@@ -268,34 +276,34 @@ func _patrol(delta: float) -> void:
 
 
 func _chase(delta: float) -> void:
-	if _session.clock >= _retarget_at:
-		_retarget_at = _session.clock + 1.0
+	if session.clock >= _retarget_at:
+		_retarget_at = session.clock + 1.0
 		var best: Types.Role = _pick_target()
 		if best != Types.Role.NONE:
 			target = best
-	var player: Player = _session.players[target]
-	if _session.level.has_line(global_position, player.global_position):
-		_last_seen_at = _session.clock
+	var player: Player = session.players[target]
+	if session.level.has_line(global_position, player.global_position):
+		_last_seen_at = session.clock
 		_last_seen_point = player.global_position
-	elif _session.clock - _last_seen_at < 1.5:
+	elif session.clock - _last_seen_at < 1.5:
 		# Короткое время помнит, куда свернула цель.
 		_last_seen_point = player.global_position
-	elif _session.clock - _last_seen_at > data.forget_after:
+	elif session.clock - _last_seen_at > data.forget_after:
 		state = State.PATROL
 		_tell_until = -1.0
 		_patrol_point = global_position
 		target = Types.Role.NONE
 		return
 	var distance: float = global_position.distance_to(player.global_position)
-	var visible: bool = _last_seen_at == _session.clock
+	var visible: bool = _last_seen_at == session.clock
 	if _roar_pending:
 		_roar_pending = false
 		_start_attack(data.roar)
 		return
-	if visible and _session.clock < _retreat_until:
+	if visible and session.clock < _retreat_until:
 		_back_off(player, delta)
 		return
-	if visible and _session.clock >= _attack_ready_at and _has_inhaled(player, distance):
+	if visible and session.clock >= _attack_ready_at and _has_inhaled(player, distance):
 		var choice: StringName = _planned if _can_do(_planned, player, distance) else _choose_attack(player, distance)
 		if choice != &"":
 			var special: EnemyAttack = _find_special(choice)
@@ -321,14 +329,14 @@ func _chase(delta: float) -> void:
 
 ## Перед каждой атакой монстр вдыхает. Зрячие этого не замечают, слепая слышит и успевает крикнуть.
 func _has_inhaled(player: Player, distance: float) -> bool:
-	if _tell_until < 0.0 or _session.clock > _tell_until + STALE_BREATH:
+	if _tell_until < 0.0 or session.clock > _tell_until + STALE_BREATH:
 		_planned = _choose_attack(player, distance)
 		if _planned == &"":
 			_tell_until = -1.0
 			return false
-		_tell_until = _session.clock + data.tell_seconds
+		_tell_until = session.clock + data.tell_seconds
 		EventBus.enemy_inhaled.emit(id, data.tell_seconds)
-	return _session.clock >= _tell_until
+	return session.clock >= _tell_until
 
 
 func _can_do(attack: StringName, player: Player, distance: float) -> bool:
@@ -343,7 +351,7 @@ func _back_off(player: Player, delta: float) -> void:
 	var away: Vector3 = global_position - player.global_position
 	away.y = 0.0
 	away = away.normalized()
-	if not _session.level.has_line(global_position, global_position + away * 1.5, RADIUS):
+	if not session.level.has_line(global_position, global_position + away * 1.5, RADIUS):
 		_retreat_until = -1.0
 		return
 	velocity = velocity.move_toward(away * data.rage_speed, data.acceleration * 2.0 * delta)
@@ -355,12 +363,12 @@ func _choose_attack(player: Player, distance: float) -> StringName:
 	var options: Array[StringName] = []
 	if distance <= data.windup_range:
 		options.append(&"slam")
-	if _session.clock >= _special_ready_at:
+	if session.clock >= _special_ready_at:
 		for attack: EnemyAttack in data.specials:
-			if _session.clock < _ready_at.get(attack.id, 0.0) or phase < attack.phase \
+			if session.clock < _ready_at.get(attack.id, 0.0) or phase < attack.phase \
 					or _aim(attack, player) == null:
 				continue
-			if attack.id == &"darkness" and _session.is_dark():
+			if attack.id == &"darkness" and session.is_dark():
 				continue
 			options.append(attack.id)
 	if options.size() > 1:
@@ -368,7 +376,7 @@ func _choose_attack(player: Player, distance: float) -> StringName:
 	var best: StringName = &""
 	var best_score: float = INF
 	for option: StringName in options:
-		var score: float = _used_at.get(option, _session.clock - 12.0) + _session.rng.randf_range(0.0, 6.0)
+		var score: float = _used_at.get(option, session.clock - 12.0) + session.rng.randf_range(0.0, 6.0)
 		if score < best_score:
 			best_score = score
 			best = option
@@ -379,12 +387,12 @@ func _choose_attack(player: Player, distance: float) -> StringName:
 func _aim(attack: EnemyAttack, first: Player) -> Player:
 	var best: Player = null
 	var best_distance: float = -1.0
-	for player: Player in _session.players.values():
+	for player: Player in session.players.values():
 		var distance: float = global_position.distance_to(player.global_position)
 		if distance < attack.min_range or distance > attack.max_range:
 			continue
 		var width: float = RADIUS if attack.id in [&"leap", &"charge"] else 0.0
-		if not _session.level.has_line(global_position, player.global_position, width):
+		if not session.level.has_line(global_position, player.global_position, width):
 			continue
 		if player == first:
 			return first
@@ -406,11 +414,11 @@ func _start_attack(attack: EnemyAttack) -> void:
 	_attack = attack
 	attack_id = attack.id if attack != null else &"slam"
 	_last_attack = attack_id
-	_used_at[attack_id] = _session.clock
+	_used_at[attack_id] = session.clock
 	combo_index = 0
 	_tell_until = -1.0
 	if attack != null:
-		_ready_at[attack.id] = _session.clock + attack.cooldown
+		_ready_at[attack.id] = session.clock + attack.cooldown
 	_begin_windup(attack.windup if attack != null else data.windup_duration)
 
 
@@ -419,13 +427,13 @@ func _begin_windup(seconds: float) -> void:
 	state = State.WINDUP
 	windup_progress = 0.0
 	leap_progress = 0.0
-	leap_to = _session.players[target].global_position
-	_state_until = _session.clock + seconds
+	leap_to = session.players[target].global_position
+	_state_until = session.clock + seconds
 	EventBus.enemy_windup_started.emit(id, target, seconds)
 
 
 func _windup(delta: float) -> void:
-	var player: Player = _session.players[target]
+	var player: Player = session.players[target]
 	windup_progress = 1.0 - windup_left() / _windup_total
 	match attack_id:
 		&"slam", &"swipe":
@@ -446,14 +454,14 @@ func _windup(delta: float) -> void:
 			_brake(delta)
 			if windup_left() > 0.35:
 				_turn(player.global_position, delta * (1.0 if attack_id == &"charge" else 0.7))
-	if _session.clock < _state_until:
+	if session.clock < _state_until:
 		return
 	windup_progress = 0.0
 	leap_progress = 0.0
 	if attack_id == &"charge":
 		state = State.CHARGE
 		_charge_direction = facing()
-		_charge_started = _session.clock
+		_charge_started = session.clock
 		_charge_met.clear()
 		return
 	state = State.STAGGER
@@ -472,7 +480,7 @@ func _leap(player: Player, delta: float) -> void:
 		_leap_from = global_position
 		var offset: Vector3 = player.global_position - global_position
 		leap_to = global_position + offset.normalized() * maxf(0.0, offset.length() - 1.5)
-		if not _session.level.has_line(global_position, leap_to, RADIUS):
+		if not session.level.has_line(global_position, leap_to, RADIUS):
 			leap_to = global_position
 		return
 	leap_progress = 1.0 - windup_left() / flight
@@ -493,12 +501,12 @@ func _throw(player: Player, delta: float) -> void:
 ## Таран: несётся по прямой и свернуть уже не может. Стена его оглушает.
 func _charge(delta: float) -> void:
 	velocity = velocity.move_toward(_charge_direction * _attack.effect_power, delta * 60.0)
-	for role: Types.Role in _session.players:
-		var player: Player = _session.players[role]
+	for role: Types.Role in session.players:
+		var player: Player = session.players[role]
 		if role in _charge_met or global_position.distance_to(player.global_position) > 1.9:
 			continue
 		_charge_met.append(role)
-		var avoided: bool = player.resolve_incoming(global_position, _session.clock - _charge_started)
+		var avoided: bool = player.resolve_incoming(global_position, session.clock - _charge_started)
 		if not avoided:
 			var side: Vector3 = player.global_position - global_position
 			side -= _charge_direction * side.dot(_charge_direction)
@@ -506,15 +514,15 @@ func _charge(delta: float) -> void:
 			_hurt_team(_attack.damage)
 		EventBus.enemy_attack_resolved.emit(id, role, avoided)
 	var ahead: Vector3 = global_position + _charge_direction * (RADIUS + 0.4)
-	var crashed: bool = not _session.level.is_walkable(ahead)
-	if not crashed and _session.clock - _charge_started < _attack.effect_seconds:
+	var crashed: bool = not session.level.is_walkable(ahead)
+	if not crashed and session.clock - _charge_started < _attack.effect_seconds:
 		return
 	if target not in _charge_met:
 		EventBus.enemy_attack_resolved.emit(id, target, true)
 	state = State.STAGGER
 	stun_kind = &"crash" if crashed else &""
 	_push = -_charge_direction * 4.0 if crashed else Vector3.ZERO
-	_state_until = _session.clock + (data.crash_stagger if crashed else data.stagger_duration)
+	_state_until = session.clock + (data.crash_stagger if crashed else data.stagger_duration)
 	_attack_ready_at = _state_until + 0.3
 	if crashed:
 		velocity = Vector3.ZERO
@@ -524,7 +532,7 @@ func _charge(delta: float) -> void:
 
 func _hurt_team(damage: int) -> void:
 	if damage > 0:
-		_session.match_state.damage_team(damage * (data.dark_damage if _session.is_dark() else 1))
+		session.match_state.damage_team(damage * (data.dark_damage if session.is_dark() else 1))
 
 
 ## Кого заденет атака, если ударит сейчас.
@@ -532,8 +540,8 @@ func threatens(role: Types.Role) -> bool:
 	if state != State.WINDUP or attack_id == &"darkness":
 		return false
 	if attack_id == &"charge":
-		return role == target or _in_lane(_session.players[role])
-	return role == target or attack_id != &"slam" and _in_zone(_session.players[role])
+		return role == target or _in_lane(session.players[role])
+	return role == target or attack_id != &"slam" and _in_zone(session.players[role])
 
 
 ## Куда лучше отпрыгнуть: от тарана — вбок, от остального — прочь.
@@ -549,7 +557,7 @@ func escape_direction(player: Player) -> Vector3:
 	var side: Vector3 = facing().cross(Vector3.UP)
 	if away.dot(side) < 0.0:
 		side = -side
-	return side if _session.level.is_walkable(player.global_position + side * 2.0) else -side
+	return side if session.level.is_walkable(player.global_position + side * 2.0) else -side
 
 
 func _in_lane(player: Player) -> bool:
@@ -568,16 +576,16 @@ func _in_zone(player: Player) -> bool:
 	if attack_id == &"throw" or attack_id == &"leap" and state == State.WINDUP:
 		from = leap_to
 	return Player.is_in_cone(from, facing(), player.global_position, reach, arc) \
-			and _session.level.has_line(from, player.global_position)
+			and session.level.has_line(from, player.global_position)
 
 
 func _resolve_attack() -> void:
 	var hurt: bool = false
 	if attack_id == &"darkness":
-		_session.start_darkness(_attack.effect_seconds, int(_attack.effect_power))
+		session.start_darkness(_attack.effect_seconds, int(_attack.effect_power))
 	else:
-		for role: Types.Role in _session.players:
-			var player: Player = _session.players[role]
+		for role: Types.Role in session.players:
+			var player: Player = session.players[role]
 			var reached: bool = (role == target or attack_id != &"slam") and _in_zone(player)
 			if not reached and role != target:
 				continue
@@ -592,14 +600,14 @@ func _resolve_attack() -> void:
 	if hurt:
 		# Сколько бы обезьян ни задело, отряд теряет здоровье один раз.
 		_hurt_team(data.attack_damage if attack_id == &"slam" else _attack.damage)
-	elif _attack != null and combo_index + 1 < _attack.hits and _session.is_running():
+	elif _attack != null and combo_index + 1 < _attack.hits and session.is_running():
 		combo_index += 1
 		_begin_windup(_attack.effect_seconds)
 		return
 	var opened: bool = not hurt and attack_id not in [&"darkness", &"roar"]
-	_state_until = _session.clock + (data.miss_stagger if opened else data.stagger_duration)
-	_attack_ready_at = _session.clock + (data.rage_attack_pause if enraged else data.attack_pause)
-	if attack_id in [&"slam", &"swipe", &"stomp"] and _session.rng.randf() < data.retreat_chance:
+	_state_until = session.clock + (data.miss_stagger if opened else data.stagger_duration)
+	_attack_ready_at = session.clock + (data.rage_attack_pause if enraged else data.attack_pause)
+	if attack_id in [&"slam", &"swipe", &"stomp"] and session.rng.randf() < data.retreat_chance:
 		_retreat_until = _state_until + data.retreat_seconds
 		_attack_ready_at = maxf(_attack_ready_at, _retreat_until)
 
@@ -625,23 +633,23 @@ func _affect(player: Player) -> void:
 func _notice(role: Types.Role) -> void:
 	state = State.CHASE
 	target = role
-	_last_seen_at = _session.clock
-	_last_seen_point = _session.players[role].global_position
-	_retarget_at = _session.clock + 1.0
+	_last_seen_at = session.clock
+	_last_seen_point = session.players[role].global_position
+	_retarget_at = session.clock + 1.0
 
 
 ## Ближайший видимый игрок; отставший от своих привлекает сильнее.
 func _pick_target() -> Types.Role:
 	var best := Types.Role.NONE
 	var best_score: float = INF
-	for role: Types.Role in _session.players:
-		var player: Player = _session.players[role]
+	for role: Types.Role in session.players:
+		var player: Player = session.players[role]
 		var distance: float = global_position.distance_to(player.global_position)
 		if distance > data.detect_range \
-				or not _session.level.has_line(global_position, player.global_position):
+				or not session.level.has_line(global_position, player.global_position):
 			continue
 		var score: float = distance
-		if _session.nearest_teammate_distance(role) > ISOLATION_DISTANCE:
+		if session.nearest_teammate_distance(role) > ISOLATION_DISTANCE:
 			score -= ISOLATION_BONUS
 		if score < best_score:
 			best_score = score
@@ -650,7 +658,7 @@ func _pick_target() -> Types.Role:
 
 
 func _move(point: Vector3, speed: float, delta: float) -> void:
-	var direction: Vector3 = _agent.direction(global_position, point, _session.clock)
+	var direction: Vector3 = _agent.direction(global_position, point, session.clock)
 	velocity = velocity.move_toward(direction * speed, data.acceleration * delta)
 	if direction != Vector3.ZERO:
 		_turn(global_position + direction, delta)

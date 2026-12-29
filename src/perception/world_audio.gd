@@ -70,6 +70,13 @@ func _connect_events() -> void:
 		_play(&"critical", _session.hunter.global_position, 5.0))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void:
 		_play(&"death", _session.hunter.global_position, 8.0))
+	EventBus.critter_noticed.connect(func(id: int) -> void: _at_critter(&"squeak", id, 0.0))
+	EventBus.critter_windup.connect(func(id: int, _target: Types.Role, _seconds: float) -> void: _at_critter(&"sniff", id, 2.0))
+	EventBus.critter_bit.connect(func(id: int, target: Types.Role, avoided: bool) -> void:
+		_at_critter(&"bite", id, 2.0)
+		if not avoided:
+			_at_player(&"hurt", target))
+	EventBus.critter_died.connect(func(_id: int, _kind: StringName, point: Vector3) -> void: _play(&"pop", point, 3.0))
 	EventBus.enemy_died.connect(func(_id: int, point: Vector3) -> void: _play(&"death", point, 6.0))
 	EventBus.upgrade_applied.connect(func(role: Types.Role) -> void: _at_player(&"upgrade", role))
 	EventBus.bot_spoke.connect(func(role: Types.Role, _text: String) -> void: _voice(role))
@@ -102,6 +109,9 @@ func _physics_process(_delta: float) -> void:
 		_was_fighting = hunter.is_fighting()
 		_growl.global_position = hunter.global_position + Vector3.UP * 1.8
 	_toggle(_growl, alive)
+	for monster: Monster in _session.monsters():
+		if monster is Critter:
+			_patter(monster as Critter)
 	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
 	_toggle(_loot, _session.has_loot())
 	if _session.has_loot() and _session.clock >= _next_loot:
@@ -115,6 +125,24 @@ func _physics_process(_delta: float) -> void:
 		if _session.markers.is_active(kind) and _session.clock >= _next_beep.get(kind, 0.0):
 			_next_beep[kind] = _session.clock + (0.9 if kind == Types.MarkerKind.ROUTE else 0.5)
 			_play(&"route" if kind == Types.MarkerKind.ROUTE else &"combat", _session.markers.positions[kind], 2.0)
+
+
+## Топот мелких. Тихоня беззвучна: её шаг выдаёт только дрожь пола.
+func _patter(critter: Critter) -> void:
+	_steps[critter] = _steps.get(critter, 0.0) + critter.velocity.length() * get_physics_process_delta_time()
+	if _steps[critter] < 1.0:
+		return
+	_steps[critter] = 0.0
+	if not critter.quiet:
+		_play(&"patter", critter.global_position, -3.0)
+	EventBus.noise_made.emit(critter.noise_name(), critter.global_position, 0.0 if critter.quiet else 0.5)
+
+
+func _at_critter(id: StringName, critter_id: int, volume: float) -> void:
+	for monster: Monster in _session.others:
+		if monster.id == critter_id and not monster.quiet:
+			_play(id, monster.global_position, volume)
+			EventBus.noise_made.emit(monster.noise_name(), monster.global_position, 0.8)
 
 
 func _track_steps(body: Node3D, velocity: Vector3, id: StringName, volume: float, source: StringName) -> void:

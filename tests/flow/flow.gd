@@ -116,7 +116,9 @@ func _win(game: Game, role: Types.Role, title: String) -> void:
 	var session: Session = game.session
 	var me: Player = session.players[role]
 	for number: int in 3:
-		session.hunter.receive_hit(Types.Role.BLIND, 5000)
+		for monster: Monster in session.monsters():
+			monster.receive_hit(Types.Role.BLIND, 5000)
+		_check(session.has_loot(), "%s: охота %d закончена" % [title, number + 1])
 		me.global_position = session.loot_position
 		await _tap(KEY_E)
 		_check(game.vote.visible, title + ": голосование открылось")

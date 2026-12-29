@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CritterBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/critter_balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"whisper"
+title = "Тихоня"
+health = 40
+damage = 1
+speed = 3.4
+acceleration = 10.0
+windup = 0.9
+bite_range = 1.7
+pause = 3.5
+sight = 12.0
+sight_arc = 120.0
+forget_after = 9.0
+unseen = true
+quiet = true
+reveal = 1.2

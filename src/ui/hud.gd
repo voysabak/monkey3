@@ -18,6 +18,11 @@ const COMMAND_WORDS: Dictionary[Types.Command, String] = {
 	Types.Command.ATTACK: "Бей!", Types.Command.DODGE: "Додж!", Types.Command.LEFT: "Заходи слева!",
 	Types.Command.RIGHT: "Заходи справа!", Types.Command.BEHIND: "Заходи сзади!", Types.Command.COME: "Ко мне!",
 }
+const SWARM_TEXT: Dictionary[Types.Role, String] = {
+	Types.Role.MUTE: "Перебейте мелких. Они вас не слышат",
+	Types.Role.DEAF: "Перебейте мелких. Невидимых видите только вы",
+	Types.Role.BLIND: "Перебейте мелких. Слушайте топот",
+}
 const HUNT_TEXT: Dictionary[Types.Role, String] = {
 	Types.Role.MUTE: "Глухая видит следы. Ведите отряд по карте",
 	Types.Role.DEAF: "Ищите светящиеся следы и ведите голосом",
@@ -75,6 +80,10 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 	EventBus.shout_given.connect(func(shout: Types.Shout) -> void:
 		if _role != Types.Role.DEAF:
 			_hear(Types.Role.BLIND, SHOUT_WORDS[shout], 1.8))
+	EventBus.critter_bit.connect(_on_bite)
+	EventBus.critter_died.connect(func(_id: int, kind: StringName, _point: Vector3) -> void:
+		if kind != &"fled":
+			notice("%s лопнул%s!" % [Critter.balance(kind).title, "а" if kind == &"whisper" else ""], 1.2))
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("Прямо в трещину! Урон ×2", 1.4))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
 	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
@@ -128,6 +137,15 @@ func _on_enemy_attack(_id: int, target: Types.Role, avoided: bool) -> void:
 		notice("Уклонение!", 1.0)
 
 
+func _on_bite(id: int, target: Types.Role, avoided: bool) -> void:
+	if avoided:
+		return
+	_hurt = 1.0 if target == _role else 0.4
+	for monster: Monster in session.others:
+		if monster.id == id and monster.unseen and target == _role and _role != Types.Role.DEAF:
+			notice("Кусает невидимка! Её видит только глухая", 2.0)
+
+
 ## Почему удар прошёл: без этого тайминг доджа не выучить.
 func _explain_hit() -> void:
 	if human.player.session.hunter.attack_id == &"charge":
@@ -149,7 +167,7 @@ func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
 	_notice_until = 0.0
 	match to:
 		Types.Phase.LOOT:
-			notice("Монстр мёртв. Подберите добычу", 4.0)
+			notice("Готово! Подберите добычу", 4.0)
 		Types.Phase.EVACUATION:
 			notice("Охота окончена. Все в шлюз!", 5.0)
 
@@ -308,7 +326,10 @@ func _draw_objective() -> void:
 	var text: String = ""
 	match state.phase:
 		Types.Phase.HUNT:
-			text = "%s  %d / %d" % [HUNT_TEXT[_role], state.kills + 1, state.rules.enemy_count]
+			if state.stage() == &"swarm":
+				text = "%s · осталось %d" % [SWARM_TEXT[_role], session.critters_left()]
+			else:
+				text = "%s  %d / %d" % [HUNT_TEXT[_role], state.kills + 1, state.stages.size()]
 		Types.Phase.LOOT:
 			text = "Подберите добычу"
 		Types.Phase.VOTING:

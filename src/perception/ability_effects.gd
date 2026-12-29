@@ -99,9 +99,8 @@ func _update_laser() -> void:
 			if not _session.level.is_walkable(blind.global_position + blind.forward() * step * 0.25):
 				reach = step * 0.25
 				break
-		var hunter: Hunter = _session.hunter
-		if hunter != null and hunter.is_alive() and blind.can_see(hunter.global_position, reach, AbilityService.LASER_ARC):
-			reach = blind.global_position.distance_to(hunter.global_position) - 0.4
+		if _session.hunter != null and _session.hunter.is_alive() and blind.can_see(_session.hunter.global_position, reach, AbilityService.LASER_ARC):
+			reach = blind.global_position.distance_to(_session.hunter.global_position) - 0.4
 	for index: int in 2:
 		_beams[index].visible = on
 		if not on:

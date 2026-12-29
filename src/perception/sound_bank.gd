@@ -17,6 +17,16 @@ static func _make(id: StringName) -> AudioStreamWAV:
 	match id:
 		&"step":
 			return _render(0.09, func(t: float, n: float) -> float: return (sin(TAU * 95.0 * t) * 0.7 + n * 0.25) * exp(-t * 55.0))
+		&"patter":
+			return _render(0.07, func(t: float, n: float) -> float: return (sin(TAU * 310.0 * t) * 0.5 + n * 0.3) * exp(-t * 60.0))
+		&"squeak":
+			return _render(0.4, func(t: float, _n: float) -> float: return sin(TAU * (700.0 + 900.0 * absf(sin(t * 13.0))) * t) * sin(PI * t / 0.4) * 0.45)
+		&"sniff":
+			return _render(0.6, func(t: float, n: float) -> float: return n * (0.3 + t) * absf(sin(t * 21.0)))
+		&"bite":
+			return _render(0.18, func(t: float, n: float) -> float: return (signf(sin(TAU * 480.0 * t)) * 0.5 + n) * exp(-t * 28.0))
+		&"pop":
+			return _render(0.35, func(t: float, n: float) -> float: return (sin(TAU * (900.0 - 2100.0 * t) * t) * 0.8 + n * 0.6) * exp(-t * 13.0))
 		&"stomp":
 			return _render(0.28, func(t: float, n: float) -> float: return (sin(TAU * (62.0 - t * 90.0) * t) + n * 0.25) * exp(-t * 16.0))
 		&"growl":

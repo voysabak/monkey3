@@ -79,9 +79,11 @@ func _spawn(point: Vector3, kind: int, rng: RandomNumberGenerator) -> void:
 func _physics_process(_delta: float) -> void:
 	for player: Player in _session.players.values():
 		_kick(player.global_position, player.velocity, 0.6, 0.9)
-	var hunter: Hunter = _session.hunter
-	if hunter != null and hunter.is_alive():
-		_kick(hunter.global_position, hunter.velocity, 1.3, 1.5)
+	for monster: Monster in _session.monsters():
+		if monster is Critter:
+			_kick(monster.global_position, monster.velocity, 0.5, 0.6)
+		else:
+			_kick(monster.global_position, monster.velocity, 1.3, 1.5)
 
 
 func _kick(point: Vector3, velocity: Vector3, reach: float, force: float) -> void:

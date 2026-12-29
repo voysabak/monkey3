@@ -31,7 +31,8 @@ static func create(session: Session) -> BlindVision:
 		vision._sounds.append(Vector4.ZERO)
 		vision._heard_at.append(-100.0)
 	EventBus.noise_made.connect(func(_source: StringName, point: Vector3, loudness: float) -> void:
-		vision._on_sound(point, 1.5 + 2.5 * loudness))
+		if loudness > 0.0:
+			vision._on_sound(point, 1.5 + 2.5 * loudness))
 	EventBus.impact.connect(func(point: Vector3, power: float) -> void: vision._on_sound(point, 7.0 * power))
 	return vision
 

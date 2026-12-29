@@ -15,7 +15,6 @@ var hearing: HearingView
 var notes: NotesPanel
 var vote: VotePanel
 var message: MessagePanel
-var _shown_hunter: Hunter
 var _settings: Environment
 var _ambient: float = 0.2
 var _film: ShaderMaterial
@@ -67,6 +66,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	_audio = audio
 	if role != Types.Role.NONE:
 		_setup_human()
+	EventBus.monster_spawned.connect(_show_monster)
 	EventBus.phase_changed.connect(_on_phase)
 	session.match_state.start()
 	if human != null and role not in GameSettings.briefed:
@@ -201,14 +201,16 @@ func _update_dread(delta: float) -> void:
 	_film.set_shader_parameter("fear", _fear)
 
 
+func _show_monster(monster: Monster) -> void:
+	var model: Node3D = HunterModel.create(monster as Hunter) if monster is Hunter else CritterModel.create(monster as Critter)
+	monster.add_child(model)
+	if human_role == Types.Role.BLIND and not monster.quiet:
+		Silhouette.attach(session, model, monster.noise_name(), Color(1.0, 0.22, 0.12) if monster is Hunter else Color(1.0, 0.55, 0.15))
+
+
 func _process(delta: float) -> void:
 	_update_dread(delta)
-	if session.hunter != null and session.hunter != _shown_hunter:
-		_shown_hunter = session.hunter
-		var model: HunterModel = HunterModel.create(_shown_hunter)
-		_shown_hunter.add_child(model)
-		if human_role == Types.Role.BLIND:
-			Silhouette.attach(session, model, &"hunter", Color(1.0, 0.22, 0.12))
+
 
 
 func _exit_tree() -> void:

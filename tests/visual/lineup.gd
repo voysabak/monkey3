@@ -29,6 +29,7 @@ func _ready() -> void:
 	await _paws()
 	await _gestures()
 	await _cracks()
+	await _critters()
 	get_tree().quit()
 
 
@@ -81,6 +82,24 @@ func _cracks() -> void:
 		var from: Vector3 = {Types.Side.LEFT: Vector3(-2.6, 1.7, -2.6), Types.Side.RIGHT: Vector3(2.6, 1.7, -2.6), Types.Side.BACK: Vector3(0.6, 1.8, 3.6)}[side]
 		await _shot("crack_%d" % side, model.position + from, model.position + Vector3(0, 1.6, 0))
 	model.queue_free()
+
+
+func _critters() -> void:
+	for index: int in 2:
+		_session._spawn_critter([&"sneezer", &"whisper"][index] as StringName, _session.hunter.global_position)
+		var critter: Critter = _session.others[-1] as Critter
+		critter.revealed_until = INF if index == 0 else -1.0
+		for copy: int in 2:
+			var model: CritterModel = CritterModel.create(critter)
+			add_child(model)
+			model.position = Vector3(index * 2.0 + copy * 0.9, 0, 40)
+			model.rotation.y = 0.35
+			await get_tree().process_frame
+			model.process_mode = Node.PROCESS_MODE_DISABLED
+			# Вторая копия Тихони — проявленная.
+			model._solid.visible = index == 0 or copy == 1
+			model._ghost.visible = index == 1 and copy == 0
+	await _shot("critters", Vector3(1.3, 1.0, 36.8), Vector3(1.45, 0.5, 40))
 
 
 func _shot(title: String, from: Vector3, to: Vector3) -> void:

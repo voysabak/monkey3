@@ -26,6 +26,15 @@ signal enemy_enraged(enemy_id: int)
 signal track_left(point: Vector3, direction: Vector3, age: float)
 signal lure_thrown(point: Vector3, duration: float)
 signal command_given(command: Types.Command)
+## Появился монстр: пора создать ему вид и голос.
+signal monster_spawned(monster: Monster)
+signal critter_noticed(id: int)
+signal critter_windup(id: int, target: Types.Role, seconds: float)
+signal critter_bit(id: int, target: Types.Role, avoided: bool)
+signal critter_hurt(id: int, by: Types.Role)
+signal critter_died(id: int, kind: StringName, point: Vector3)
+## Мелкие закончились, можно брать добычу.
+signal swarm_cleared(point: Vector3)
 signal shout_given(shout: Types.Shout)
 ## Монстр набирает воздух перед атакой. Этот звук слышит только слепая.
 signal enemy_inhaled(enemy_id: int, seconds: float)
