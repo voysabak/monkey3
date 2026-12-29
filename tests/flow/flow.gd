@@ -58,6 +58,10 @@ func _play(role: Types.Role) -> void:
 	await _tap(KEY_E)
 	_check(game.session.armory.held.has(role), title + ": E берёт оружие")
 	await _tap(KEY_T)
+	# Все виды шума рисуются без ошибок.
+	for source: StringName in [&"thing", &"m101", &"hunter", &"lure", &"loot"]:
+		EventBus.noise_made.emit(source, me.global_position + Vector3(2, 0, 0), 1.0)
+	await _wait(SCREEN_WAIT)
 	_check(not game.session.armory.held.has(role), title + ": T бросает")
 	if role == Types.Role.MUTE:
 		var stood: Vector3 = me.global_position

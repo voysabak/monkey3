@@ -89,6 +89,8 @@ func _draw_noises() -> void:
 			color = Color(1.0, 0.8, 0.25)
 		elif source.begins_with("m"):
 			color = Color(1.0, 0.55, 0.15)
+		elif source == &"thing":
+			color = Color(0.75, 0.8, 0.85)
 		elif source != &"hunter":
 			color = Types.ROLE_COLORS[int(String(source)) as Types.Role]
 		var angle: float = screen_angle(noise.point)
