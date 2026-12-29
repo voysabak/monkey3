@@ -60,6 +60,9 @@ func _autoplay(arguments: PackedStringArray) -> void:
 	EventBus.enemy_attack_resolved.connect(func(_id: int, _target: Types.Role, avoided: bool) -> void:
 		tally["attacks"] += 1
 		tally["dodged"] += int(avoided))
+	EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void:
+		var used: String = "#" + _game.session.hunter.attack_id
+		tally[used] = tally.get(used, 0) + 1)
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: tally["crits"] += 1)
 	EventBus.match_ended.connect(func(victory: bool, reason: StringName) -> void:
 		var state: MatchState = _game.session.match_state

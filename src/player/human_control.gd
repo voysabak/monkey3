@@ -5,6 +5,8 @@ extends Node
 signal map_requested
 signal notes_requested
 signal pause_requested
+## E, когда подбирать нечего: прочитать документ рядом.
+signal use_requested
 
 const GESTURE_KEYS: Dictionary[Key, Types.Gesture] = {
 	KEY_1: Types.Gesture.FORWARD, KEY_2: Types.Gesture.LEFT, KEY_3: Types.Gesture.RIGHT,
@@ -22,6 +24,8 @@ var camera: Camera3D = Camera3D.new()
 var ui_open: bool = false
 var _bob: float = 0.0
 var _shake: float = 0.0
+var _roll: float = 0.0
+var _roll_side: float = 1.0
 
 
 func setup(new_player: Player) -> void:
@@ -38,15 +42,25 @@ func setup(new_player: Player) -> void:
 	EventBus.enemy_attack_resolved.connect(func(_id: int, target: Types.Role, avoided: bool) -> void:
 		if target == player.role and not avoided:
 			_shake = 0.5)
+	EventBus.impact.connect(func(point: Vector3, power: float) -> void:
+		var near: float = 1.0 - player.global_position.distance_to(point) / 16.0
+		_shake = maxf(_shake, near * power * 0.55))
+	EventBus.player_knocked.connect(func(role: Types.Role, push: Vector3) -> void:
+		if role == player.role:
+			_roll_side = 1.0 if push.dot(player.right()) > 0.0 else -1.0)
 
 
 func _process(delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta)
-	var speed: float = player.velocity.length()
+	var speed: float = 0.0 if player.airborne else player.velocity.length()
 	_bob += speed * delta * 1.9
 	camera.position = Vector3(sin(_bob) * 0.03, Player.EYE_HEIGHT + absf(cos(_bob)) * 0.05, 0.0) \
 			+ Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.12
-	camera.rotation.x = player.pitch
+	# В полёте голова заваливается, лёжа видно пол.
+	var fallen: float = 1.0 if player.airborne else (0.6 if player.is_down() else 0.0)
+	_roll = lerpf(_roll, fallen, minf(1.0, delta * (9.0 if fallen > 0.0 else 5.0)))
+	camera.position.y -= _roll * 0.55
+	camera.rotation = Vector3(player.pitch + _roll * 0.25, 0, -_roll_side * _roll * 0.7)
 
 
 func _physics_process(_delta: float) -> void:
@@ -69,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			player.session.request_attack(player.role)
 		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-			_throw_lure()
+			_right_click()
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 		_key((event as InputEventKey).physical_keycode)
 
@@ -84,26 +98,36 @@ func _key(key: Key) -> void:
 	elif key == KEY_N:
 		notes_requested.emit()
 	elif key == KEY_SPACE:
-		player.session.request_dodge(player.role, player.right() * player.wish.x + player.forward() * player.wish.y)
+		var direction: Vector3 = player.right() * player.wish.x + player.forward() * player.wish.y
+		if direction == Vector3.ZERO and player.session.hunter != null:
+			direction = player.session.hunter.escape_direction(player)
+		player.session.request_dodge(player.role, direction)
 	elif key == KEY_E:
-		player.session.request_pickup(player.role)
+		if not player.session.request_pickup(player.role):
+			use_requested.emit()
 	elif key == KEY_Q:
 		_place_marker()
 	elif key == KEY_R:
-		_throw_lure()
+		_right_click()
+	elif key == KEY_F or key == KEY_G:
+		player.session.request_ability(player.role, 0 if key == KEY_F else 1)
 	elif player.role == Types.Role.MUTE and GESTURE_KEYS.has(key):
 		player.session.request_gesture(player.role, GESTURE_KEYS[key])
 	elif player.role == Types.Role.DEAF and COMMAND_KEYS.has(key):
 		player.session.request_command(player.role, COMMAND_KEYS[key])
 
 
-func _throw_lure() -> void:
-	if player.role == Types.Role.MUTE:
+func _right_click() -> void:
+	if player.role == Types.Role.BLIND:
+		player.session.request_echo(player.role)
+	elif player.role == Types.Role.MUTE:
 		player.session.request_lure(player.role, aim_point(Lure.THROW_DISTANCE))
 
 
 func _place_marker() -> void:
-	if player.role == Types.Role.DEAF:
+	if player.role == Types.Role.BLIND:
+		player.session.request_echo(player.role)
+	elif player.role == Types.Role.DEAF:
 		player.session.request_combat_marker(player.role)
 	elif player.role == Types.Role.MUTE:
 		player.session.request_route_marker(player.role, aim_point())

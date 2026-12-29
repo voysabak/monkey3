@@ -19,12 +19,18 @@ var players: Dictionary[Types.Role, Player] = {}
 var hunter: Hunter
 var loot_id: int = 0
 var loot_position: Vector3
-var _next_echo: float = 1.0
+var abilities: AbilityService
+## До этого времени свет погашен монстром.
+var lights_out_until: float = -1.0
+## Сколько попаданий слепой осталось, чтобы вернуть свет.
+var dark_hits_left: int = 0
+var _echo_ready_at: float = 0.0
 
 
 func setup() -> void:
 	markers = MarkerService.new(self)
 	lure = Lure.new(self)
+	abilities = AbilityService.new(self)
 	match_state = MatchState.new(self)
 	add_child(LevelBuilder.build(level))
 	var spawn: Vector3 = level.room_center(LevelInfo.AIRLOCK)
@@ -42,6 +48,26 @@ func is_running() -> bool:
 
 func has_loot() -> bool:
 	return match_state.phase == Types.Phase.LOOT
+
+
+func is_dark() -> bool:
+	return clock < lights_out_until
+
+
+## Вой гасит свет: удары монстра больнее, слабого места не видно. Слепой темнота не мешает.
+func start_darkness(seconds: float, hits: int) -> void:
+	lights_out_until = clock + seconds
+	dark_hits_left = hits
+	EventBus.lights_out.emit(seconds)
+
+
+func strike_in_dark() -> void:
+	if not is_dark():
+		return
+	dark_hits_left -= 1
+	if dark_hits_left <= 0:
+		lights_out_until = clock
+		EventBus.lights_restored.emit()
 
 
 func nearest_teammate_distance(role: Types.Role) -> float:
@@ -109,6 +135,24 @@ func request_lure(role: Types.Role, point: Vector3) -> bool:
 	return _can_act() and lure.throw(role, point)
 
 
+## slot 0 — первая способность роли, 1 — вторая.
+func request_ability(role: Types.Role, slot: int) -> bool:
+	return _can_act() and abilities.use(role, slot)
+
+
+## Эхо слепая включает сама.
+func request_echo(role: Types.Role) -> bool:
+	if not _can_act() or role != Types.Role.BLIND or echo_cooldown_left() > 0.0:
+		return false
+	_echo_ready_at = clock + stats.get_value(role, &"echo_cooldown")
+	EventBus.echo_pulsed.emit(players[role].global_position)
+	return true
+
+
+func echo_cooldown_left() -> float:
+	return maxf(0.0, _echo_ready_at - clock)
+
+
 func request_command(role: Types.Role, command: Types.Command) -> bool:
 	if not _can_act() or role != Types.Role.DEAF:
 		return false
@@ -144,7 +188,5 @@ func _physics_process(delta: float) -> void:
 		return
 	clock += delta
 	markers.update()
+	abilities.update(delta)
 	match_state.update(delta)
-	if clock >= _next_echo:
-		_next_echo = clock + stats.get_value(Types.Role.BLIND, &"echo_interval")
-		EventBus.echo_pulsed.emit(players[Types.Role.BLIND].global_position)

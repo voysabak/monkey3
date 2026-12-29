@@ -4,6 +4,11 @@ extends Control
 ## Кольцо замаха видят слепая (слышит вдох) и глухая (видит движение).
 
 const RADIUS: float = 190.0
+const ATTACK_NAMES: Dictionary[StringName, String] = {
+	&"sneeze": "СЕЙЧАС ЧИХНЁТ", &"leap": "ПРЫГАЕТ", &"tongue": "ЯЗЫК",
+	&"slam": "БЬЁТ ЛАПАМИ", &"swipe": "СЕРИЯ УДАРОВ", &"stomp": "ТОПОТ", &"charge": "ТАРАН — ВБОК!",
+	&"throw": "КИДАЕТ БОЧКУ", &"roar": "РЁВ",
+}
 const NOISE_SECONDS: float = 0.7
 const HEARING: Dictionary[StringName, float] = {&"hunter": 24.0, &"lure": 24.0}
 
@@ -99,7 +104,7 @@ func _draw_pointer() -> void:
 
 func _draw_windup() -> void:
 	var hunter: Hunter = session.hunter
-	if hunter == null or hunter.state != Hunter.State.WINDUP or hunter.target != Types.Role.BLIND \
+	if hunter == null or hunter.state != Hunter.State.WINDUP or not hunter.threatens(Types.Role.BLIND) \
 			or player.role == Types.Role.MUTE:
 		return
 	var center: Vector2 = size * 0.5
@@ -115,7 +120,12 @@ func _draw_windup() -> void:
 	var text: String = "ЖДИ"
 	if open:
 		text = "ПРОБЕЛ!" if player.role == Types.Role.BLIND else "ЖМИ 2"
+	var title: String = ATTACK_NAMES.get(hunter.attack_id, "")
 	var font: Font = ThemeDB.fallback_font
+	if title != "":
+		var title_width: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		draw_string_outline(font, center + Vector2(-title_width * 0.5, -150), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(0, 0, 0, 0.8))
+		draw_string(font, center + Vector2(-title_width * 0.5, -150), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UiKit.COMBAT)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	draw_string_outline(font, center + Vector2(-width * 0.5, 34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color(0, 0, 0, 0.8))
 	draw_string(font, center + Vector2(-width * 0.5, 34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, color)

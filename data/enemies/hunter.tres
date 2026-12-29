@@ -1,27 +1,49 @@
-[gd_resource type="Resource" script_class="EnemyBalance" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="EnemyBalance" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/contracts/enemy_balance.gd" id="1"]
+[ext_resource type="Script" path="res://src/contracts/enemy_attack.gd" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/swipe.tres" id="3"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/stomp.tres" id="4"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/charge.tres" id="5"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/throw.tres" id="6"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/sneeze.tres" id="7"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/leap.tres" id="8"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/tongue.tres" id="9"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/darkness.tres" id="10"]
+[ext_resource type="Resource" path="res://data/enemies/attacks/roar.tres" id="11"]
 
 [resource]
 script = ExtResource("1")
 id = &"hunter"
-max_health = 1000
+max_health = 1200
 attack_damage = 1
 windup_duration = 1.2
-attack_pause = 2.0
-patrol_speed = 2.4
-chase_speed = 5.0
-windup_speed = 3.5
-turn_speed = 4.0
-detect_range = 13.0
-windup_range = 2.4
-strike_range = 3.2
+attack_pause = 2.4
+patrol_speed = 3.0
+chase_speed = 6.2
+windup_speed = 4.2
+turn_speed = 5.0
+detect_range = 16.0
+windup_range = 2.8
+strike_range = 3.4
 strike_arc = 60.0
 stagger_duration = 0.8
 forget_after = 7.0
 critical_multiplier = 2.0
 weak_spot_seconds = 8.0
 miss_stagger = 1.6
-rage_health = 0.5
-rage_attack_pause = 1.2
-rage_speed = 5.6
+rage_health = 0.4
+rage_attack_pause = 1.7
+rage_speed = 7.2
+specials = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")])
+roar = ExtResource("11")
+phase_two_health = 0.7
+acceleration = 13.0
+brake = 22.0
+retreat_chance = 0.6
+retreat_seconds = 0.9
+strike_knock = 8.0
+strike_lift = 4.0
+crash_stagger = 2.4
+dark_damage = 2
+stun_immunity = 7.0

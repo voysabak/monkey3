@@ -13,6 +13,8 @@ static func create() -> Session:
 	# face() ставит игрока за спину монстру; слабое место держим сбоку, чтобы урон был обычным.
 	session.hunter.weak_side = Types.Side.LEFT
 	session.hunter._weak_until = INF
+	# Особые атаки проверяются отдельно, чтобы не вмешивались случайно.
+	session.hunter._special_ready_at = INF
 	return session
 
 

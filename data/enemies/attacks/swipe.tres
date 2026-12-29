@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyAttack" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/enemy_attack.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"swipe"
+windup = 0.95
+min_range = 0.00
+max_range = 3.60
+reach = 3.20
+arc = 65.00
+damage = 1
+cooldown = 4.00
+phase = 1
+hits = 2
+knock = 7.00
+lift = 3.00
+effect_seconds = 0.60
+effect_power = 7.00

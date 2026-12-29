@@ -26,3 +26,23 @@ extends Resource
 @export var rage_health: float
 @export var rage_attack_pause: float
 @export var rage_speed: float
+@export var specials: Array[EnemyAttack] = []
+## Рёв при смене фазы: раскидывает всех вокруг, здоровья не снимает.
+@export var roar: EnemyAttack
+## Ниже этой доли здоровья начинается вторая фаза.
+@export var phase_two_health: float
+## Разгон и торможение туши, м/с².
+@export var acceleration: float
+@export var brake: float
+## Как часто после ближней атаки отскакивает для тарана или броска, и сколько секунд пятится.
+@export var retreat_chance: float
+@export var retreat_seconds: float
+## Отбрасывание обычным ударом: вдаль и вверх.
+@export var strike_knock: float
+@export var strike_lift: float
+## Сколько секунд оглушён, если на таране врезался в стену.
+@export var crash_stagger: float
+## Во сколько раз больнее удары в темноте.
+@export var dark_damage: int
+## После оглушения монстр столько секунд не оглушается снова.
+@export var stun_immunity: float

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyAttack" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/enemy_attack.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sneeze"
+windup = 1.60
+min_range = 0.00
+max_range = 7.50
+reach = 8.50
+arc = 26.00
+damage = 1
+cooldown = 10.00
+phase = 1
+hits = 1
+knock = 4.00
+lift = 2.00
+effect_seconds = 3.50
+effect_power = 0.55

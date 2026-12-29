@@ -14,14 +14,14 @@ static func create(player: Player) -> ViewArms:
 		var hand := Node3D.new()
 		arms.add_child(hand)
 		arms._hands.append(hand)
-		var sleeve: MeshInstance3D = Shapes.cylinder(hand, 0.055, 0.4, Vector3(0, 0, 0.2), MonkeyModel.FUR)
-		sleeve.rotation.x = PI * 0.5
-		var band: MeshInstance3D = Shapes.cylinder(hand, 0.062, 0.05, Vector3(0, 0, 0.05), Types.ROLE_COLORS[player.role])
+		var id: String = "view_arm_l" if side < 0.0 else "view_arm_r"
+		Surfaces.model(hand, id, Surfaces.skin(0.55, 0.0, 0.22))
+		Surfaces.fur(hand, id, 0.02)
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.04
+		ring.outer_radius = 0.062
+		var band: MeshInstance3D = Shapes.add(hand, ring, Vector3(0, 0, 0.075), Types.ROLE_COLORS[player.role], Vector3(1, 1.5, 1))
 		band.rotation.x = PI * 0.5
-		Shapes.ball(hand, Vector3(0.12, 0.09, 0.15), Vector3(0, 0, -0.05), MonkeyModel.SKIN)
-		for finger: int in 3:
-			Shapes.ball(hand, Vector3(0.03, 0.035, 0.1), Vector3((finger - 1) * 0.035, 0, -0.14), MonkeyModel.SKIN)
-		Shapes.ball(hand, Vector3(0.035, 0.035, 0.08), Vector3(-side * 0.065, 0.01, -0.07), MonkeyModel.SKIN)
 	Shapes.set_layer(arms, Types.LAYER_ACTORS)
 	EventBus.player_attacked.connect(func(role: Types.Role, _hit: bool) -> void:
 		if role == player.role:

@@ -53,6 +53,44 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _render(0.22, func(t: float, n: float) -> float: return (n + sin(TAU * 1870.0 * t) * 0.3 + sin(TAU * 2630.0 * t) * 0.25) * exp(-t * 17.0) * 0.8)
 		&"critical":
 			return _render(0.5, func(t: float, n: float) -> float: return (signf(sin(TAU * (240.0 - 260.0 * t) * t)) * 0.5 + n) * exp(-t * 8.0))
+		&"charge":
+			return _render(1.3, func(t: float, n: float) -> float: return _voice(t, 55.0 + 130.0 * t, n) * (0.5 + 0.5 * absf(sin(t * 14.0))) * minf(1.0, t * 3.0 + 0.3))
+		&"crash":
+			return _render(1.1, func(t: float, n: float) -> float: return (sin(TAU * 38.0 * t) * 1.4 + n * 1.3) * exp(-t * 5.0) + n * 0.4 * exp(-absf(t - 0.35) * 14.0))
+		&"barrel":
+			return _render(0.9, func(t: float, n: float) -> float: return (sin(TAU * 186.0 * t) + sin(TAU * 311.0 * t) * 0.7 + sin(TAU * 497.0 * t) * 0.5 + n) * exp(-t * 7.0))
+		&"roar":
+			return _render(1.6, func(t: float, n: float) -> float: return (_voice(t, 90.0 - 30.0 * t, n) + _voice(t, 134.0 - 40.0 * t, n) + n * 0.4) * sin(PI * minf(1.0, t / 1.6 + 0.08)))
+		&"light":
+			return _render(0.8, func(t: float, _n: float) -> float: return (sin(TAU * 740.0 * t) + sin(TAU * 1110.0 * t) * 0.6) * exp(-t * 4.0) * 0.5)
+		&"inhale":
+			return _render(1.5, func(t: float, n: float) -> float: return (n * 0.7 + _voice(t, 210.0 + 190.0 * t, n) * 0.5) * pow(absf(sin(t * 6.5)), 0.6) * minf(1.0, 0.25 + t * 0.6))
+		&"sneeze":
+			return _render(0.8, func(t: float, n: float) -> float: return (n * 1.7 + _voice(t, 330.0 - 260.0 * t, n)) * exp(-t * 5.0))
+		&"crouch":
+			return _render(1.0, func(t: float, n: float) -> float: return _voice(t, 38.0 + 12.0 * sin(t * 47.0), n) * (0.4 + t))
+		&"tongue":
+			return _render(0.9, func(t: float, n: float) -> float: return (n * 0.5 + sin(TAU * (90.0 + 160.0 * absf(sin(t * 19.0))) * t) * 0.5) * minf(1.0, t * 3.0))
+		&"darkness":
+			return _render(2.4, func(t: float, n: float) -> float: return (_voice(t, 175.0 - 55.0 * t, n) + _voice(t, 187.0 - 57.0 * t, n)) * sin(PI * t / 2.4) * 0.9)
+		&"shriek":
+			return _render(1.1, func(t: float, n: float) -> float: return (_voice(t, 720.0 + 260.0 * sin(t * 31.0) - 300.0 * t, n) + n * 0.5) * exp(-t * 2.6))
+		&"heart":
+			return _render(0.45, func(t: float, _n: float) -> float: return sin(TAU * 52.0 * t) * (exp(-t * 26.0) + exp(-absf(t - 0.2) * 30.0) * 0.7) * 1.2)
+		&"laser":
+			return _render(1.8, func(t: float, n: float) -> float: return (signf(sin(TAU * (520.0 + 90.0 * sin(t * 60.0)) * t)) * 0.3 + n * 0.25) * minf(1.0, (1.8 - t) * 4.0))
+		&"ears":
+			return _render(0.7, func(t: float, _n: float) -> float: return sin(TAU * (240.0 + 420.0 * absf(sin(t * 22.0))) * t) * (1.0 - t / 0.7) * 0.5)
+		&"disco":
+			return _render(4.0, func(t: float, n: float) -> float: return sin(TAU * 55.0 * t) * exp(-fmod(t, 0.5) * 9.0) * 1.1 + n * exp(-fmod(t + 0.25, 0.5) * 24.0) * 0.6 + signf(sin(TAU * [220.0, 262.0, 330.0, 392.0, 330.0, 262.0, 294.0, 247.0][int(t / 0.25) % 8] * t)) * 0.16)
+		&"scream":
+			return _render(1.2, func(t: float, n: float) -> float: return (_voice(t, 560.0 + 40.0 * sin(t * 38.0), n) + _voice(t, 845.0, n) * 0.5) * minf(1.0, t * 12.0) * (1.2 - t))
+		&"peel":
+			return _render(0.7, func(t: float, _n: float) -> float: return sin(TAU * (1300.0 - 1100.0 * t) * t) * 0.4 * (1.0 - t / 0.7))
+		&"boomerang":
+			return _render(0.9, func(t: float, n: float) -> float: return n * absf(sin(t * 26.0)) * 0.7)
+		&"chime":
+			return _render(1.1, func(t: float, _n: float) -> float: return sin(TAU * [659.0, 523.0, 587.0, 392.0][mini(3, int(t / 0.22))] * t) * exp(-fmod(t, 0.22) * 4.0) * 0.3)
 		&"note":
 			return _render(0.3, func(t: float, n: float) -> float: return n * (0.3 + 0.7 * absf(sin(t * 60.0))) * exp(-t * 9.0) * 0.4)
 		&"ambience":

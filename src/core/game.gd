@@ -16,10 +16,16 @@ var notes: NotesPanel
 var vote: VotePanel
 var message: MessagePanel
 var _shown_hunter: Hunter
+var _settings: Environment
+var _ambient: float = 0.2
+var _film: ShaderMaterial
+var _fear: float = 0.0
+var _audio: WorldAudio
 
 
 ## NONE — матч без человека, для автоматической проверки.
 func start(role: Types.Role, random_seed: int = -1) -> void:
+	Surfaces.detailed = role != Types.Role.BLIND
 	human_role = role
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	EventBus.reset()
@@ -35,6 +41,7 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 		if player.role == role:
 			continue
 		player.add_child(MonkeyModel.create(player))
+		player.yields = role != Types.Role.NONE
 		var bot := BotBrain.new()
 		session.add_child(bot)
 		bot.setup(player, role)
@@ -42,9 +49,13 @@ func start(role: Types.Role, random_seed: int = -1) -> void:
 	session.add_child(LootModel.create(session))
 	session.add_child(LureModel.create(session))
 	session.add_child(TrackTrail.create(session))
+	session.add_child(AttackEffects.create(session))
+	session.add_child(AbilityEffects.create(session))
+	session.add_child(LooseProps.create(session))
 	var audio := WorldAudio.new()
 	session.add_child(audio)
 	audio.setup(session, role)
+	_audio = audio
 	if role != Types.Role.NONE:
 		_setup_human()
 	EventBus.phase_changed.connect(_on_phase)
@@ -64,6 +75,15 @@ func _setup_human() -> void:
 		human.camera.add_child(BlindVision.create(session))
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	if human_role != Types.Role.BLIND:
+		var film := ColorRect.new()
+		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var film_material := ShaderMaterial.new()
+		film_material.shader = load("res://src/perception/film.gdshader") as Shader
+		film.material = film_material
+		_film = film_material
+		layer.add_child(film)
 	hud = Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	map = MapView.new()
@@ -76,7 +96,12 @@ func _setup_human() -> void:
 	for screen: Control in [hearing, hud, map, vote, notes, message]:
 		layer.add_child(screen)
 	hud.setup(session, human)
+	var lore := LorePanel.new()
+	lore.process_mode = Node.PROCESS_MODE_PAUSABLE
+	layer.add_child(lore)
+	lore.setup(human)
 	hearing.setup(session, human.player)
+	hud.announced.connect(func() -> void: _audio.chime())
 	map.setup(session)
 	notes.setup(session, human_role)
 	vote.setup(session, human_role)
@@ -149,7 +174,26 @@ func _on_phase(_from: Types.Phase, to: Types.Phase) -> void:
 	_refresh_mouse()
 
 
-func _process(_delta: float) -> void:
+## Рядом с монстром дрожит свет и темнеет взгляд; вой гасит лампы совсем.
+func _update_dread(delta: float) -> void:
+	var hunter: Hunter = session.hunter
+	var alive: bool = hunter != null and hunter.is_alive() and session.is_running()
+	var dark: bool = alive and session.clock < session.lights_out_until
+	FlickerLight.threat = hunter.global_position if alive else Vector3.INF
+	FlickerLight.blackout = move_toward(FlickerLight.blackout, 1.0 if dark else 0.0, delta * 3.0)
+	Furniture.lamp_paint().emission_energy_multiplier = 2.0 * (1.0 - FlickerLight.blackout)
+	_settings.ambient_light_energy = _ambient * (1.0 - FlickerLight.blackout * 0.78)
+	if _film == null or human == null:
+		return
+	var closeness: float = 0.0
+	if alive and hunter.is_seen_by(human_role):
+		closeness = 1.0 - clampf((human.player.global_position.distance_to(hunter.global_position) - 2.5) / 8.0, 0.0, 1.0)
+	_fear = move_toward(_fear, closeness, delta * 0.8)
+	_film.set_shader_parameter("fear", _fear)
+
+
+func _process(delta: float) -> void:
+	_update_dread(delta)
 	if session.hunter != null and session.hunter != _shown_hunter:
 		_shown_hunter = session.hunter
 		_shown_hunter.add_child(HunterModel.create(_shown_hunter))
@@ -157,6 +201,8 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	EventBus.reset()
+	FlickerLight.blackout = 0.0
+	FlickerLight.threat = Vector3.INF
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	AudioServer.set_bus_mute(0, false)
@@ -170,12 +216,35 @@ func _environment() -> void:
 	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	settings.ambient_light_color = Color(0.45, 0.55, 0.65)
 	settings.ambient_light_energy = 0.22
-	settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	settings.tonemap_mode = Environment.TONE_MAPPER_AGX
+	settings.tonemap_exposure = 1.4
 	settings.ssao_enabled = true
 	if human_role != Types.Role.BLIND:
+		settings.ambient_light_energy = 0.75
+		settings.ssao_intensity = 3.0
 		settings.glow_enabled = true
-		settings.fog_enabled = true
-		settings.fog_light_color = Color(0.05, 0.07, 0.08)
-		settings.fog_density = 0.035
+		settings.glow_intensity = 0.7
+		settings.glow_bloom = 0.04
+		settings.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		settings.adjustment_enabled = true
+		settings.adjustment_contrast = 1.08
+		settings.adjustment_saturation = 1.18
+		if GameSettings.high_graphics:
+			settings.ssr_enabled = true
+			settings.ssr_max_steps = 48
+			settings.ssil_enabled = true
+			settings.volumetric_fog_enabled = true
+			settings.volumetric_fog_density = 0.028
+			settings.volumetric_fog_albedo = Color(0.75, 0.82, 0.85)
+			settings.volumetric_fog_length = 36.0
+			settings.volumetric_fog_ambient_inject = 0.15
+		else:
+			settings.fog_enabled = true
+			settings.fog_light_color = Color(0.05, 0.07, 0.08)
+			settings.fog_density = 0.03
+	get_viewport().msaa_3d = Viewport.MSAA_2X if GameSettings.high_graphics else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 1.0 if GameSettings.high_graphics else 0.8
 	world.environment = settings
+	_settings = settings
+	_ambient = settings.ambient_light_energy
 	add_child(world)

@@ -31,19 +31,24 @@ func apply_upgrade(role: Types.Role) -> void:
 	EventBus.upgrade_applied.emit(role)
 
 
+## Что получит роль: новая способность и небольшая прибавка к числу.
 func describe_upgrade(role: Types.Role) -> String:
+	return "%s\n\n%s" % [AbilityService.describe(role, _levels[role]), _describe_stat(role)]
+
+
+func _describe_stat(role: Types.Role) -> String:
 	var stat: StringName = _base[role].upgrade_stat
 	var before: float = get_value(role, stat)
 	var after: float = _value_at(role, stat, _levels[role] + 1)
 	if is_equal_approx(before, after):
-		return "Уже на пределе"
+		return "Остальное уже на пределе"
 	match stat:
 		&"marker_cooldown":
-			return "Перезарядка зелёной метки\n%d с → %d с" % [before, after]
+			return "+ перезарядка метки %d с → %d с" % [before, after]
 		&"marker_duration":
-			return "Красная метка держится\n%d с → %d с" % [before, after]
+			return "+ метка держится %d с → %d с" % [before, after]
 		_:
-			return "Урон удара\n%d → %d" % [before, after]
+			return "+ урон удара %d → %d" % [before, after]
 
 
 func _value_at(role: Types.Role, stat: StringName, level: int) -> float:

@@ -56,9 +56,26 @@ func _play(role: Types.Role) -> void:
 	elif role == Types.Role.DEAF:
 		await _tap(KEY_2)
 		_check(game.session.players[Types.Role.BLIND].dodge_cooldown_left() > 0.0, "команда 2: слепая уклоняется")
+	else:
+		await _tap(KEY_Q)
+		_check(game.session.echo_cooldown_left() > 0.0, "Q включает эхо")
+	await _read(game, role, title)
 	await _notes(game, role)
 	await _pause(game, title)
 	await _win(game, role, title)
+
+
+func _read(game: Game, role: Types.Role, title: String) -> void:
+	var me: Player = game.session.players[role]
+	var before: Vector3 = me.global_position
+	me.global_position = Lore.point_of(Lore.placed()[0])
+	var panel: LorePanel = _find(game, func(node: Node) -> bool: return node is LorePanel) as LorePanel
+	await _tap(KEY_E)
+	_check(panel.visible, title + ": E открывает документ")
+	_check(panel._text.text == Lore.DOCS[0]["smell" if role == Types.Role.BLIND else "text"], title + ": слепая нюхает, остальные читают")
+	await _tap(KEY_E)
+	_check(not panel.visible, title + ": второй E закрывает документ")
+	me.global_position = before
 
 
 func _notes(game: Game, role: Types.Role) -> void:
@@ -103,6 +120,10 @@ func _win(game: Game, role: Types.Role, title: String) -> void:
 				await _press_button("Голосовать", role - 1)
 			await _wait(0.5)
 		_check(session.stats.get_level(role) == number + 1, title + ": боты согласились с выбором")
+		if number < 2:
+			await _tap(KEY_F if number == 0 else KEY_G)
+			var ability: StringName = AbilityService.info(role, number).id
+			_check(session.abilities.cooldown_left(ability) > 0.0, "%s: способность %s работает" % [title, ability])
 	_check(session.match_state.phase == Types.Phase.EVACUATION, title + ": эвакуация")
 	me.global_position = session.level.room_center(LevelInfo.AIRLOCK)
 	for attempt: int in 120:

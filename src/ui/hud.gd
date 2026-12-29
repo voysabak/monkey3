@@ -2,10 +2,12 @@ class_name Hud
 extends Control
 ## Ролевой HUD: здоровье, цель, перезарядки, метки, реплики напарницы.
 
+signal announced
+
 const CONTROLS: Dictionary[Types.Role, String] = {
-	Types.Role.MUTE: "ЛКМ удар · ПКМ бросить игрушку · Пробел додж · Q зелёная метка · M карта · E взять · N записки",
-	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять · N записки",
-	Types.Role.BLIND: "ЛКМ удар · Пробел додж · E взять · N записки",
+	Types.Role.MUTE: "ЛКМ удар · ПКМ игрушка · Пробел додж · Q зелёная метка · M карта · E взять / читать · N записки",
+	Types.Role.DEAF: "ЛКМ удар · Пробел додж · Q красная метка на монстра · E взять / читать · N записки",
+	Types.Role.BLIND: "ЛКМ удар · ПКМ эхо · Пробел додж · E взять / понюхать · N записки",
 }
 const COMMANDS: String = "1 бей!   2 додж!   3 заходи слева   4 заходи справа   5 заходи сзади   6 ко мне"
 const COMMAND_WORDS: Dictionary[Types.Command, String] = {
@@ -18,9 +20,16 @@ const HUNT_TEXT: Dictionary[Types.Role, String] = {
 	Types.Role.BLIND: "Идите по голубой стрелке, бейте по команде",
 }
 const GESTURES: String = "1 вперёд   2 влево   3 вправо   4 назад   5 стоп   6 за мной"
+const STUN_TEXT: Dictionary[StringName, String] = {
+	&"dance": "Монстр танцует! Бейте!", &"slip": "Поскользнулся! Бейте!",
+	&"ears": "Уши попали! Монстр оглушён", &"scream": "Монстра снесло криком!",
+	&"crash": "Врезался в стену! Бейте, пока оглушён",
+}
 const REASONS: Dictionary[StringName, String] = {
 	&"health": "Отряд повержен", &"time": "Время вышло", &"evacuated": "Вы выбрались",
 }
+
+const BOSS_NAMES: Array[String] = ["ВИКТОР ПАЛЫЧ", "ВТОРОЙ ВИКТОР ПАЛЫЧ", "ПОСЛЕДНИЙ ВИКТОР ПАЛЫЧ"]
 
 var session: Session
 var human: HumanControl
@@ -30,6 +39,12 @@ var _speech: String = ""
 var _speech_until: float = 0.0
 var _notice: String = ""
 var _notice_until: float = 0.0
+var _slime: float = 0.0
+var _slime_seconds: float = 1.0
+var _announce: String = ""
+var _announce_until: float = -1.0
+var _announce_at: float = 14.0
+var _announce_index: int = randi() % 7
 var _hurt: float = 0.0
 var _swing: float = 0.0
 var _hit: float = 0.0
@@ -50,6 +65,16 @@ func setup(new_session: Session, new_human: HumanControl) -> void:
 		_speech_until = session.clock + 1.2)
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void: notice("В слабое место! Урон ×2", 1.4))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void: notice("Монстр в ярости!", 2.0))
+	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
+		notice(STUN_TEXT.get(kind, ""), 1.6))
+	EventBus.lights_restored.connect(func() -> void: notice("Свет вернулся! Слепая заткнула монстра", 2.5))
+	EventBus.enemy_phase.connect(func(_id: int, phase: int) -> void:
+		if phase == 2:
+			notice("Монстр ранен и злится: новые атаки!", 2.5))
+	EventBus.player_slimed.connect(func(role: Types.Role, seconds: float) -> void:
+		if role == _role:
+			_slime = 1.0
+			_slime_seconds = seconds)
 	EventBus.phase_changed.connect(_on_phase)
 	EventBus.note_updated.connect(_on_note)
 	EventBus.upgrade_applied.connect(_on_upgrade)
@@ -85,6 +110,9 @@ func _on_enemy_attack(_id: int, target: Types.Role, avoided: bool) -> void:
 
 ## Почему удар прошёл: без этого тайминг доджа не выучить.
 func _explain_hit() -> void:
+	if human.player.session.hunter.attack_id == &"charge":
+		notice("Таран! От него прыгают вбок", 2.0)
+		return
 	var ago: float = human.player.seconds_since_dodge()
 	if ago < 1.2 and ago > session.stats.get_value(_role, &"dodge_window"):
 		notice("Слишком рано! Уклоняйтесь в последний миг", 2.0)
@@ -117,7 +145,11 @@ func _on_note(id: int) -> void:
 
 
 func _on_upgrade(role: Types.Role) -> void:
-	notice("Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
+	var level: int = session.stats.get_level(role)
+	if role == _role and level <= 2:
+		notice("Новая способность: %s — клавиша %s" % [AbilityService.info(role, level - 1).title, "FG"[level - 1]], 6.0)
+	else:
+		notice("Улучшение получает %s" % Types.ROLE_NAMES[role].to_lower(), 4.0)
 
 
 func _on_vote(winner: Types.Role) -> void:
@@ -127,8 +159,15 @@ func _on_vote(winner: Types.Role) -> void:
 
 func _process(delta: float) -> void:
 	_hurt = maxf(0.0, _hurt - delta * 1.3)
+	_slime = maxf(0.0, _slime - delta / _slime_seconds)
 	_swing = maxf(0.0, _swing - delta * 4.0)
 	_hit = maxf(0.0, _hit - delta * 3.0)
+	if session != null and session.clock >= _announce_at:
+		_announce_at = session.clock + randf_range(32.0, 48.0)
+		_announce_index += 1
+		_announce = Lore.ANNOUNCEMENTS[_announce_index % Lore.ANNOUNCEMENTS.size()]
+		_announce_until = session.clock + 6.0
+		announced.emit()
 	queue_redraw()
 
 
@@ -141,9 +180,19 @@ func _draw() -> void:
 			var inset: float = index * 14.0
 			draw_rect(Rect2(Vector2.ONE * inset, size - Vector2.ONE * inset * 2.0),
 					Color(0.8, 0.02, 0.02, _hurt * (0.5 - index * 0.08)), false, 14.0)
+	if session.is_dark() and _role != Types.Role.BLIND:
+		for index: int in 8:
+			draw_rect(Rect2(Vector2.ONE * index * 16.0, size - Vector2.ONE * index * 32.0), Color(0.25, 0.0, 0.0, 0.4 - index * 0.045), false, 16.0)
+	if _slime > 0.0:
+		_draw_slime()
+	if _role == Types.Role.BLIND and session.abilities.is_laser_on():
+		_draw_laser(middle)
 	_draw_team()
 	_draw_objective()
 	_draw_markers()
+	_draw_boss()
+	if session.is_dark():
+		_draw_darkness(middle)
 	_draw_crosshair(middle)
 	_draw_cooldowns()
 	if session.clock < _speech_until:
@@ -159,6 +208,63 @@ func _draw() -> void:
 		_text(Vector2(middle.x, bottom - 26), "Команды слепой:  " + COMMANDS, 17, Types.ROLE_COLORS[_role])
 	if session.has_loot() and human.player.global_position.distance_to(session.loot_position) < Session.PICKUP_DISTANCE:
 		_text(middle + Vector2(0, 90), "E — подобрать добычу", 24, Color(1, 0.85, 0.3))
+	elif not Lore.nearest(human.player.global_position).is_empty():
+		_text(middle + Vector2(0, 90), "E — понюхать бумагу" if _role == Types.Role.BLIND else "E — прочитать", 20, UiKit.INK)
+	if session.clock < _announce_until and _role != Types.Role.DEAF:
+		_text(Vector2(middle.x, 158), "Громкоговоритель: «%s»" % _announce, 19, Color(0.75, 0.9, 0.8))
+
+
+## Имя и здоровье босса с засечками фаз.
+func _draw_boss() -> void:
+	var hunter: Hunter = session.hunter
+	if hunter == null or not hunter.is_alive() or not (hunter.is_fighting() or hunter.health < hunter.data.max_health):
+		return
+	var bar := Rect2(size.x * 0.5 - 270, 108, 540, 13)
+	var part: float = float(hunter.health) / hunter.data.max_health
+	_text(Vector2(size.x * 0.5, 101), BOSS_NAMES[mini(hunter.id, 3) - 1], 19, Color(1.0, 0.45, 0.35))
+	draw_rect(bar.grow(3), Color(0, 0, 0, 0.65))
+	var color: Color = [Color(0.75, 0.12, 0.1), Color(0.9, 0.35, 0.05), Color(1.0, 0.1, 0.25)][hunter.phase - 1]
+	if hunter.phase == 3:
+		color = color.lightened(0.25 + 0.25 * sin(session.clock * 9.0))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * part, bar.size.y)), color)
+	for mark: float in [hunter.data.phase_two_health, hunter.data.rage_health]:
+		draw_rect(Rect2(bar.position + Vector2(bar.size.x * mark - 1, -3), Vector2(3, bar.size.y + 6)), UiKit.INK)
+
+
+## Что делает темнота и как из неё выйти.
+func _draw_darkness(middle: Vector2) -> void:
+	var left: float = session.lights_out_until - session.clock
+	var hits: String = "ещё 1 попадание" if session.dark_hits_left == 1 else "%d попадания" % session.dark_hits_left
+	_text(Vector2(middle.x, size.y * 0.30), "ТЕМНОТА  %d с" % ceili(left), 34, Color(1.0, 0.25, 0.2))
+	_text(Vector2(middle.x, size.y * 0.30 + 30), "Его удары вдвое больнее", 21, UiKit.INK)
+	var text: String = "Вам темнота не мешает! %s — и свет вернётся" % hits.capitalize().replace(" Попад", " попад")
+	if _role == Types.Role.DEAF:
+		text = "Слабого места не видно. Наводите слепую: %s — и свет вернётся" % hits
+	elif _role == Types.Role.MUTE:
+		text = "Держитесь слепой, отвлекайте монстра: %s слепой — и свет вернётся" % hits
+	_text(Vector2(middle.x, size.y * 0.30 + 58), text, 21, Types.ROLE_COLORS[Types.Role.BLIND].lightened(0.3))
+
+
+## Сопли монстра стекают по экрану.
+func _draw_slime() -> void:
+	for index: int in 16:
+		var x: float = size.x * fposmod(index * 0.381, 1.0)
+		var drop: float = (1.0 - _slime) * size.y * 0.35
+		var y: float = size.y * fposmod(index * 0.617, 1.0) + drop
+		var radius: float = 34.0 + fposmod(index * 37.0, 70.0)
+		var color := Color(0.45, 0.75, 0.15, 0.55 * minf(1.0, _slime * 2.0))
+		draw_circle(Vector2(x, y), radius, color)
+		draw_line(Vector2(x, y - drop - radius), Vector2(x, y), color, radius * 0.5)
+		draw_circle(Vector2(x - radius * 0.3, y - radius * 0.3), radius * 0.18, Color(0.9, 1.0, 0.7, color.a * 0.7))
+
+
+func _draw_laser(middle: Vector2) -> void:
+	var flicker: float = randf_range(0.7, 1.0)
+	for side: float in [-1.0, 1.0]:
+		var from := Vector2(middle.x + side * size.x * 0.16, size.y)
+		draw_line(from, middle, Color(1, 0.05, 0.05, 0.35 * flicker), 34.0, true)
+		draw_line(from, middle, Color(1, 0.75, 0.7, flicker), 9.0, true)
+	draw_circle(middle, 16.0 * flicker, Color(1, 0.6, 0.5, 0.8))
 
 
 func _draw_team() -> void:
@@ -206,13 +312,25 @@ func _draw_cooldowns() -> void:
 	var spot := Vector2(size.x - 60, size.y - 70)
 	_dial(spot, "Удар", player.attack_cooldown_left(), session.stats.get_value(_role, &"attack_cooldown"), UiKit.INK)
 	_dial(spot - Vector2(92, 0), "Додж", player.dodge_cooldown_left(), session.stats.get_value(_role, &"dodge_cooldown"), Color(0.5, 0.8, 1))
+	_draw_abilities(spot - Vector2(0, 118))
 	if _role == Types.Role.BLIND:
+		_dial(spot - Vector2(184, 0), "Эхо", session.echo_cooldown_left(), session.stats.get_value(_role, &"echo_cooldown"), Color(0.45, 0.85, 1))
 		return
 	var kind: Types.MarkerKind = Types.MarkerKind.ROUTE if _role == Types.Role.MUTE else Types.MarkerKind.COMBAT
 	_dial(spot - Vector2(184, 0), "Метка", session.markers.cooldown_left(kind), session.stats.get_value(_role, &"marker_cooldown"),
 			UiKit.ROUTE if _role == Types.Role.MUTE else UiKit.COMBAT)
 	if _role == Types.Role.MUTE:
 		_dial(spot - Vector2(276, 0), "Игрушка", session.lure.cooldown_left(), session.stats.get_value(_role, &"lure_cooldown"), Color(1, 0.8, 0.3))
+
+
+func _draw_abilities(spot: Vector2) -> void:
+	for slot: int in [1, 0]:
+		if not session.abilities.is_unlocked(_role, slot):
+			continue
+		var data: AbilityBalance = AbilityService.info(_role, slot)
+		_dial(spot, "FG"[slot] + "  " + data.title.get_slice(" ", 0).trim_suffix(","), session.abilities.cooldown_left(data.id),
+				session.abilities.cooldown_of(_role, slot), Color(0.95, 0.45, 1.0))
+		spot.x -= 150.0
 
 
 func _dial(center: Vector2, title: String, left: float, total: float, color: Color) -> void:

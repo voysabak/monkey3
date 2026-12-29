@@ -3,6 +3,11 @@ extends Node3D
 ## Озвучивает события матча. Глухая не слышит ничего: общий звук выключен целиком.
 
 const STEP_LENGTH: float = 2.1
+const WINDUP_SOUNDS: Dictionary[StringName, StringName] = {
+	&"sneeze": &"inhale", &"leap": &"crouch", &"tongue": &"tongue", &"darkness": &"darkness",
+	&"charge": &"charge", &"roar": &"roar", &"stomp": &"crouch",
+}
+const HIT_SOUNDS: Dictionary[StringName, StringName] = {&"sneeze": &"sneeze", &"tongue": &"hit", &"swipe": &"boomerang", &"throw": &"barrel", &"charge": &"heavy_hit", &"roar": &"roar"}
 
 var _session: Session
 var _human: Types.Role
@@ -11,6 +16,8 @@ var _growl: AudioStreamPlayer3D
 var _loot: AudioStreamPlayer3D
 var _next_growl: float = 0.0
 var _next_cymbal: float = 0.0
+var _next_heart: float = 0.0
+var _was_fighting: bool = false
 var _next_beep: Dictionary[Types.MarkerKind, float] = {}
 
 
@@ -39,11 +46,20 @@ func _connect_events() -> void:
 		_at_player(id, role))
 	EventBus.player_dodged.connect(func(role: Types.Role) -> void: _at_player(&"dodge", role))
 	EventBus.enemy_windup_started.connect(func(_id: int, _target: Types.Role, _time: float) -> void:
-		_play(&"windup", _session.hunter.global_position, 6.0))
+		_play(WINDUP_SOUNDS.get(_session.hunter.attack_id, &"windup"), _session.hunter.global_position, 6.0))
 	EventBus.enemy_attack_resolved.connect(func(_id: int, target: Types.Role, avoided: bool) -> void:
-		_play(&"slam", _session.hunter.global_position, 4.0)
+		if target == _session.hunter.target:
+			_play(HIT_SOUNDS.get(_session.hunter.attack_id, &"slam"), _session.hunter.global_position, 5.0)
 		if not avoided:
 			_at_player(&"hurt", target))
+	EventBus.ability_used.connect(func(id: StringName, _role: Types.Role, point: Vector3) -> void: _play(id, point, 3.0))
+	EventBus.enemy_stunned.connect(func(_id: int, kind: StringName, _seconds: float) -> void:
+		if kind == &"crash":
+			_play(&"crash", _session.hunter.global_position, 8.0)
+		if kind == &"slip":
+			_play(&"slam", _session.hunter.global_position, 4.0))
+	EventBus.lights_restored.connect(func() -> void: _at_player(&"light", Types.Role.BLIND))
+	EventBus.player_knocked.connect(func(role: Types.Role, _push: Vector3) -> void: _at_player(&"dodge", role))
 	EventBus.enemy_critical.connect(func(_id: int, _by: Types.Role) -> void:
 		_play(&"critical", _session.hunter.global_position, 5.0))
 	EventBus.enemy_enraged.connect(func(_id: int) -> void:
@@ -67,6 +83,15 @@ func _physics_process(_delta: float) -> void:
 		if _session.clock >= _next_growl:
 			_next_growl = _session.clock + 1.6
 			EventBus.noise_made.emit(&"hunter", hunter.global_position, 0.6)
+		# Сердце стучит чаще, чем ближе монстр; заметил — кричит.
+		if _human != Types.Role.NONE:
+			var gap: float = _session.players[_human].global_position.distance_to(hunter.global_position)
+			if gap < 13.0 and _session.clock >= _next_heart:
+				_next_heart = _session.clock + lerpf(0.5, 1.3, gap / 13.0)
+				_play(&"heart", _session.players[_human].global_position, lerpf(4.0, -14.0, gap / 13.0))
+		if hunter.is_fighting() and not _was_fighting:
+			_play(&"shriek", hunter.global_position, 5.0)
+		_was_fighting = hunter.is_fighting()
 		_growl.global_position = hunter.global_position + Vector3.UP * 1.8
 	_toggle(_growl, alive)
 	_loot.global_position = _session.loot_position + Vector3.UP * 0.5
@@ -122,3 +147,7 @@ func _speaker(id: StringName, reach: float) -> AudioStreamPlayer3D:
 	player.max_distance = reach
 	player.unit_size = 5.0
 	return player
+
+
+func chime() -> void:
+	_play(&"chime", _session.players[_human].global_position, -4.0)

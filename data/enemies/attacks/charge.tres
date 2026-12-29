@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyAttack" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/contracts/enemy_attack.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"charge"
+windup = 1.20
+min_range = 3.00
+max_range = 15.00
+reach = 16.00
+arc = 0.00
+damage = 1
+cooldown = 9.00
+phase = 1
+hits = 1
+knock = 11.00
+lift = 4.50
+effect_seconds = 1.40
+effect_power = 13.00

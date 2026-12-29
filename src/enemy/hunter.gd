@@ -2,13 +2,18 @@ class_name Hunter
 extends CharacterBody3D
 ## Охотник: ждёт, замечает, преследует отставшего, замахивается и бьёт.
 
-enum State { PATROL, CHASE, WINDUP, STAGGER, DEAD }
+enum State { PATROL, CHASE, WINDUP, STAGGER, DEAD, CHARGE }
 
-const RADIUS: float = 0.7
+const RADIUS: float = 0.75
 ## Ближе монстр не подходит, чтобы не залезать игроку в камеру.
-const PERSONAL_SPACE: float = 1.9
+const PERSONAL_SPACE: float = 2.0
 const ISOLATION_DISTANCE: float = 7.0
 const ISOLATION_BONUS: float = 5.0
+
+## Сила сотрясения от удара об пол.
+const IMPACTS: Dictionary[StringName, float] = {
+	&"slam": 0.6, &"stomp": 1.1, &"leap": 1.1, &"throw": 0.9, &"roar": 0.7,
+}
 
 var id: int
 var state: State = State.PATROL
@@ -19,6 +24,17 @@ var data: EnemyBalance
 var windup_progress: float = 0.0
 var weak_side: Types.Side = Types.Side.LEFT
 var enraged: bool = false
+## Фаза боя: 1, 2 или 3 (ярость).
+var phase: int = 1
+## Какой удар серии сейчас идёт, с нуля.
+var combo_index: int = 0
+## Чем атакует: slam, swipe, stomp, charge, throw, sneeze, leap, tongue, darkness, roar.
+var attack_id: StringName = &"slam"
+## Чем оглушён, пока состояние STAGGER: dance, slip, ears, scream, crash или пусто.
+var stun_kind: StringName = &""
+## Доля прыжка или полёта бочки: 0 — ещё на земле, 0,5 — верхняя точка.
+var leap_progress: float = 0.0
+var leap_to: Vector3
 
 var _session: Session
 var _agent: PathAgent
@@ -31,6 +47,22 @@ var _retarget_at: float = 0.0
 var _patrol_point: Vector3
 var _weak_until: float = 0.0
 var _last_track: Vector3
+var _attack: EnemyAttack
+var _windup_total: float = 1.0
+var _leap_from: Vector3
+var _special_ready_at: float = 0.0
+var _ready_at: Dictionary[StringName, float] = {}
+var _used_at: Dictionary[StringName, float] = {}
+var _last_attack: StringName = &""
+var _retreat_until: float = -1.0
+var _roar_pending: bool = false
+var _charge_direction: Vector3
+var _charge_started: float = 0.0
+var _charge_met: Array[Types.Role] = []
+## Отдача от ударов по туше.
+var _shove: Vector3 = Vector3.ZERO
+var _push: Vector3 = Vector3.ZERO
+var _stun_ready_at: float = 0.0
 
 
 func setup(session: Session, new_id: int, spawn: Vector3) -> void:
@@ -40,6 +72,7 @@ func setup(session: Session, new_id: int, spawn: Vector3) -> void:
 	health = data.max_health
 	_agent = PathAgent.new(session.level, RADIUS)
 	_patrol_point = spawn
+	_special_ready_at = session.clock + 1.0
 	_last_track = spawn
 	_change_weak_side()
 	position = spawn
@@ -59,7 +92,7 @@ func is_alive() -> bool:
 
 
 func is_fighting() -> bool:
-	return state in [State.CHASE, State.WINDUP, State.STAGGER]
+	return state in [State.CHASE, State.WINDUP, State.STAGGER, State.CHARGE]
 
 
 func facing() -> Vector3:
@@ -107,6 +140,9 @@ func take_attack(role: Types.Role, damage: int, from: Vector3) -> void:
 		EventBus.enemy_critical.emit(id, role)
 		_change_weak_side()
 	_session.lure.disturb()
+	var recoil: Vector3 = global_position - from
+	recoil.y = 0.0
+	_shove = recoil.normalized() * damage * 0.03
 	receive_hit(role, damage)
 
 
@@ -115,6 +151,8 @@ func receive_hit(role: Types.Role, damage: int) -> void:
 		return
 	health = maxi(0, health - damage)
 	EventBus.enemy_damaged.emit(id, role, damage)
+	if role == Types.Role.BLIND:
+		_session.strike_in_dark()
 	if health == 0:
 		state = State.DEAD
 		velocity = Vector3.ZERO
@@ -123,8 +161,30 @@ func receive_hit(role: Types.Role, damage: int) -> void:
 		if not enraged and health <= data.max_health * data.rage_health:
 			enraged = true
 			EventBus.enemy_enraged.emit(id)
+		var now: int = 3 if enraged else (2 if health <= data.max_health * data.phase_two_health else 1)
+		if now > phase:
+			phase = now
+			_roar_pending = true
+			EventBus.enemy_phase.emit(id, phase)
 		if state == State.PATROL:
 			_notice(role)
+
+
+## Способности обезьян сбивают монстра с толку и прерывают замах.
+func stun(kind: StringName, seconds: float, push: Vector3 = Vector3.ZERO) -> bool:
+	if not is_alive() or _session.clock < _stun_ready_at or state == State.CHARGE \
+			or attack_id == &"leap" and leap_progress > 0.0:
+		return false
+	state = State.STAGGER
+	stun_kind = kind
+	windup_progress = 0.0
+	leap_progress = 0.0
+	_push = push
+	_state_until = _session.clock + seconds
+	_stun_ready_at = _state_until + data.stun_immunity
+	_attack_ready_at = maxf(_attack_ready_at, _state_until + 0.4)
+	EventBus.enemy_stunned.emit(id, kind, seconds)
+	return true
 
 
 func _physics_process(delta: float) -> void:
@@ -143,15 +203,27 @@ func _physics_process(delta: float) -> void:
 			_chase(delta)
 		State.WINDUP:
 			_windup(delta)
+		State.CHARGE:
+			_charge(delta)
 		State.STAGGER:
-			velocity = Vector3.ZERO
+			if _push == Vector3.ZERO:
+				_brake(delta)
+			else:
+				velocity = _push
+			_push = _push.move_toward(Vector3.ZERO, delta * 26.0)
 			if _session.clock >= _state_until:
-				state = State.CHASE
+				stun_kind = &""
+				state = State.PATROL if target == Types.Role.NONE else State.CHASE
 	_finish_step()
 
 
 func _finish_step() -> void:
+	# Отдача складывается с движением, но не разгоняет саму тушу.
+	var own: Vector3 = velocity
+	velocity += _shove
 	move_and_slide()
+	velocity = own
+	_shove = _shove.move_toward(Vector3.ZERO, get_physics_process_delta_time() * 14.0)
 	global_position.y = 0.0
 	rotation.y = _facing
 	if global_position.distance_to(_last_track) > 1.7:
@@ -164,7 +236,7 @@ func _investigate(delta: float) -> void:
 	if global_position.distance_to(point) > 1.2:
 		_move(point, data.chase_speed, delta)
 	else:
-		velocity = Vector3.ZERO
+		_brake(delta)
 	if state == State.CHASE:
 		_last_seen_at = _session.clock
 
@@ -183,7 +255,7 @@ func _patrol(delta: float) -> void:
 			rooms.erase(LevelInfo.AIRLOCK)
 			_patrol_point = _session.level.room_center(rooms[_session.rng.randi_range(0, rooms.size() - 1)])
 			_state_until = -100.0
-		velocity = Vector3.ZERO
+		_brake(delta)
 		return
 	_move(_patrol_point, data.patrol_speed, delta)
 
@@ -208,41 +280,308 @@ func _chase(delta: float) -> void:
 		return
 	var distance: float = global_position.distance_to(player.global_position)
 	var visible: bool = _last_seen_at == _session.clock
-	if visible and distance <= data.windup_range:
-		if _session.clock >= _attack_ready_at:
-			state = State.WINDUP
-			_state_until = _session.clock + data.windup_duration
-			windup_progress = 0.0
-			EventBus.enemy_windup_started.emit(id, target, data.windup_duration)
+	if _roar_pending:
+		_roar_pending = false
+		_start_attack(data.roar)
+		return
+	if visible and _session.clock < _retreat_until:
+		_back_off(player, delta)
+		return
+	if visible and _session.clock >= _attack_ready_at:
+		var choice: StringName = _choose_attack(player, distance)
+		if choice != &"":
+			var special: EnemyAttack = _find_special(choice)
+			if special != null:
+				target = _aim(special, player).role
+			_start_attack(special)
+			return
+	if visible and distance <= PERSONAL_SPACE:
 		_turn(player.global_position, delta)
-		velocity = Vector3.ZERO
+		_brake(delta)
 		return
 	_move(_last_seen_point, data.rage_speed if enraged else data.chase_speed, delta)
 
 
+## Отскакивает, не сводя глаз с цели: готовит дальнюю атаку.
+func _back_off(player: Player, delta: float) -> void:
+	var away: Vector3 = global_position - player.global_position
+	away.y = 0.0
+	away = away.normalized()
+	if not _session.level.has_line(global_position, global_position + away * 1.5, RADIUS):
+		_retreat_until = -1.0
+		return
+	velocity = velocity.move_toward(away * data.rage_speed, data.acceleration * 2.0 * delta)
+	_turn(player.global_position, delta)
+
+
+## Берёт то, чем давно не бил. Одну атаку дважды подряд — только если выбора нет.
+func _choose_attack(player: Player, distance: float) -> StringName:
+	var options: Array[StringName] = []
+	if distance <= data.windup_range:
+		options.append(&"slam")
+	if _session.clock >= _special_ready_at:
+		for attack: EnemyAttack in data.specials:
+			if _session.clock < _ready_at.get(attack.id, 0.0) or phase < attack.phase \
+					or _aim(attack, player) == null:
+				continue
+			if attack.id == &"darkness" and _session.is_dark():
+				continue
+			options.append(attack.id)
+	if options.size() > 1:
+		options.erase(_last_attack)
+	var best: StringName = &""
+	var best_score: float = INF
+	for option: StringName in options:
+		var score: float = _used_at.get(option, _session.clock - 12.0) + _session.rng.randf_range(0.0, 6.0)
+		if score < best_score:
+			best_score = score
+			best = option
+	return best
+
+
+## В кого бить: в свою цель, а если она не на той дистанции — в того, кто стоит поодаль.
+func _aim(attack: EnemyAttack, first: Player) -> Player:
+	var best: Player = null
+	var best_distance: float = -1.0
+	for player: Player in _session.players.values():
+		var distance: float = global_position.distance_to(player.global_position)
+		if distance < attack.min_range or distance > attack.max_range:
+			continue
+		var width: float = RADIUS if attack.id in [&"leap", &"charge"] else 0.0
+		if not _session.level.has_line(global_position, player.global_position, width):
+			continue
+		if player == first:
+			return first
+		if distance > best_distance:
+			best_distance = distance
+			best = player
+	return best
+
+
+func _find_special(wanted: StringName) -> EnemyAttack:
+	for attack: EnemyAttack in data.specials:
+		if attack.id == wanted:
+			return attack
+	return null
+
+
+## null — обычный удар лапами.
+func _start_attack(attack: EnemyAttack) -> void:
+	_attack = attack
+	attack_id = attack.id if attack != null else &"slam"
+	_last_attack = attack_id
+	_used_at[attack_id] = _session.clock
+	combo_index = 0
+	if attack != null:
+		_ready_at[attack.id] = _session.clock + attack.cooldown
+	_begin_windup(attack.windup if attack != null else data.windup_duration)
+
+
+func _begin_windup(seconds: float) -> void:
+	_windup_total = seconds
+	state = State.WINDUP
+	windup_progress = 0.0
+	leap_progress = 0.0
+	leap_to = _session.players[target].global_position
+	_state_until = _session.clock + seconds
+	EventBus.enemy_windup_started.emit(id, target, seconds)
+
+
 func _windup(delta: float) -> void:
 	var player: Player = _session.players[target]
-	windup_progress = 1.0 - windup_left() / data.windup_duration
-	if global_position.distance_to(player.global_position) > PERSONAL_SPACE:
-		_move(player.global_position, data.windup_speed, delta)
-	else:
-		_turn(player.global_position, delta)
-		velocity = Vector3.ZERO
+	windup_progress = 1.0 - windup_left() / _windup_total
+	match attack_id:
+		&"slam", &"swipe":
+			var gap: float = global_position.distance_to(player.global_position)
+			if gap > PERSONAL_SPACE:
+				# Каждый взмах серии — ещё и рывок вперёд.
+				var lunge: bool = attack_id == &"swipe" and windup_left() < 0.25
+				_move(player.global_position, _attack.effect_power if lunge else data.windup_speed, delta)
+			else:
+				_turn(player.global_position, delta)
+				_brake(delta)
+		&"leap":
+			_leap(player, delta)
+		&"throw":
+			_throw(player, delta)
+		_:
+			# В последний миг направление уже не меняется: из-под чиха, языка и тарана можно уйти.
+			_brake(delta)
+			if windup_left() > 0.35:
+				_turn(player.global_position, delta * (1.0 if attack_id == &"charge" else 0.7))
 	if _session.clock < _state_until:
 		return
 	windup_progress = 0.0
+	leap_progress = 0.0
+	if attack_id == &"charge":
+		state = State.CHARGE
+		_charge_direction = facing()
+		_charge_started = _session.clock
+		_charge_met.clear()
+		return
 	state = State.STAGGER
+	stun_kind = &""
+	_push = Vector3.ZERO
 	velocity = Vector3.ZERO
-	var in_zone: bool = Player.is_in_cone(global_position, facing(), player.global_position,
-			data.strike_range, data.strike_arc) \
-			and _session.level.has_line(global_position, player.global_position)
-	var avoided: bool = not in_zone or player.resolve_incoming(global_position)
-	var pause: float = data.rage_attack_pause if enraged else data.attack_pause
-	_state_until = _session.clock + (data.miss_stagger if avoided else data.stagger_duration)
-	_attack_ready_at = _session.clock + pause
-	EventBus.enemy_attack_resolved.emit(id, target, avoided)
-	if not avoided:
-		_session.match_state.damage_team(data.attack_damage)
+	_resolve_attack()
+
+
+## Сначала припадает к земле, потом летит туда, где цель стояла в миг прыжка.
+func _leap(player: Player, delta: float) -> void:
+	_brake(delta)
+	var flight: float = _attack.effect_seconds
+	if windup_left() > flight:
+		_turn(player.global_position, delta)
+		_leap_from = global_position
+		var offset: Vector3 = player.global_position - global_position
+		leap_to = global_position + offset.normalized() * maxf(0.0, offset.length() - 1.5)
+		if not _session.level.has_line(global_position, leap_to, RADIUS):
+			leap_to = global_position
+		return
+	leap_progress = 1.0 - windup_left() / flight
+	global_position = _leap_from.lerp(leap_to, leap_progress)
+
+
+## Бочка летит туда, где цель стояла в миг броска.
+func _throw(player: Player, delta: float) -> void:
+	_brake(delta)
+	if windup_left() > _attack.effect_seconds:
+		_turn(player.global_position, delta)
+		leap_to = player.global_position
+		leap_to.y = 0.0
+		return
+	leap_progress = 1.0 - windup_left() / _attack.effect_seconds
+
+
+## Таран: несётся по прямой и свернуть уже не может. Стена его оглушает.
+func _charge(delta: float) -> void:
+	velocity = velocity.move_toward(_charge_direction * _attack.effect_power, delta * 60.0)
+	for role: Types.Role in _session.players:
+		var player: Player = _session.players[role]
+		if role in _charge_met or global_position.distance_to(player.global_position) > 1.9:
+			continue
+		_charge_met.append(role)
+		var avoided: bool = player.resolve_incoming(global_position, _session.clock - _charge_started)
+		if not avoided:
+			var side: Vector3 = player.global_position - global_position
+			side -= _charge_direction * side.dot(_charge_direction)
+			player.knock(_charge_direction * _attack.knock + side.normalized() * 3.0, _attack.lift)
+			_hurt_team(_attack.damage)
+		EventBus.enemy_attack_resolved.emit(id, role, avoided)
+	var ahead: Vector3 = global_position + _charge_direction * (RADIUS + 0.4)
+	var crashed: bool = not _session.level.is_walkable(ahead)
+	if not crashed and _session.clock - _charge_started < _attack.effect_seconds:
+		return
+	if target not in _charge_met:
+		EventBus.enemy_attack_resolved.emit(id, target, true)
+	state = State.STAGGER
+	stun_kind = &"crash" if crashed else &""
+	_push = -_charge_direction * 4.0 if crashed else Vector3.ZERO
+	_state_until = _session.clock + (data.crash_stagger if crashed else data.stagger_duration)
+	_attack_ready_at = _state_until + 0.3
+	if crashed:
+		velocity = Vector3.ZERO
+		EventBus.impact.emit(ahead, 1.3)
+		EventBus.enemy_stunned.emit(id, &"crash", data.crash_stagger)
+
+
+func _hurt_team(damage: int) -> void:
+	if damage > 0:
+		_session.match_state.damage_team(damage * (data.dark_damage if _session.is_dark() else 1))
+
+
+## Кого заденет атака, если ударит сейчас.
+func threatens(role: Types.Role) -> bool:
+	if state != State.WINDUP or attack_id == &"darkness":
+		return false
+	if attack_id == &"charge":
+		return role == target or _in_lane(_session.players[role])
+	return role == target or attack_id != &"slam" and _in_zone(_session.players[role])
+
+
+## Куда лучше отпрыгнуть: от тарана — вбок, от остального — прочь.
+func escape_direction(player: Player) -> Vector3:
+	var away: Vector3 = player.global_position - global_position
+	away.y = 0.0
+	if attack_id == &"throw" and state == State.WINDUP:
+		away = player.global_position - leap_to
+		away.y = 0.0
+		return away.normalized() if away.length() > 0.2 else player.right()
+	if attack_id != &"charge" or state not in [State.WINDUP, State.CHARGE]:
+		return away.normalized()
+	var side: Vector3 = facing().cross(Vector3.UP)
+	if away.dot(side) < 0.0:
+		side = -side
+	return side if _session.level.is_walkable(player.global_position + side * 2.0) else -side
+
+
+func _in_lane(player: Player) -> bool:
+	var offset: Vector3 = player.global_position - global_position
+	var along: float = offset.dot(facing())
+	return along > 0.0 and along < _attack.reach and absf(offset.dot(facing().cross(Vector3.UP))) < 1.9
+
+
+func _in_zone(player: Player) -> bool:
+	var from: Vector3 = global_position
+	var reach: float = data.strike_range
+	var arc: float = data.strike_arc
+	if attack_id != &"slam":
+		reach = _attack.reach
+		arc = _attack.arc
+	if attack_id == &"throw" or attack_id == &"leap" and state == State.WINDUP:
+		from = leap_to
+	return Player.is_in_cone(from, facing(), player.global_position, reach, arc) \
+			and _session.level.has_line(from, player.global_position)
+
+
+func _resolve_attack() -> void:
+	var hurt: bool = false
+	if attack_id == &"darkness":
+		_session.start_darkness(_attack.effect_seconds, int(_attack.effect_power))
+	else:
+		for role: Types.Role in _session.players:
+			var player: Player = _session.players[role]
+			var reached: bool = (role == target or attack_id != &"slam") and _in_zone(player)
+			if not reached and role != target:
+				continue
+			var avoided: bool = not reached or player.resolve_incoming(leap_to if attack_id == &"throw" else global_position)
+			if not avoided:
+				hurt = true
+				_affect(player)
+			EventBus.enemy_attack_resolved.emit(id, role, avoided)
+	if attack_id in IMPACTS:
+		EventBus.impact.emit(leap_to if attack_id == &"throw" else global_position + facing() * (1.6 if attack_id == &"slam" else 0.0), IMPACTS[attack_id])
+	if hurt:
+		# Сколько бы обезьян ни задело, отряд теряет здоровье один раз.
+		_hurt_team(data.attack_damage if attack_id == &"slam" else _attack.damage)
+	elif _attack != null and combo_index + 1 < _attack.hits and _session.is_running():
+		combo_index += 1
+		_begin_windup(_attack.effect_seconds)
+		return
+	var opened: bool = not hurt and attack_id not in [&"darkness", &"roar"]
+	_state_until = _session.clock + (data.miss_stagger if opened else data.stagger_duration)
+	_attack_ready_at = _session.clock + (data.rage_attack_pause if enraged else data.attack_pause)
+	if attack_id in [&"slam", &"swipe", &"stomp"] and _session.rng.randf() < data.retreat_chance:
+		_retreat_until = _state_until + data.retreat_seconds
+		_attack_ready_at = maxf(_attack_ready_at, _retreat_until)
+
+
+func _affect(player: Player) -> void:
+	var away: Vector3 = player.global_position - (leap_to if attack_id == &"throw" else global_position)
+	away.y = 0.0
+	if away.length() < 0.1:
+		away = facing()
+	if attack_id == &"swipe":
+		# Лапа бьёт сбоку и сносит в сторону взмаха.
+		away = away.normalized() + facing().cross(Vector3.UP) * (0.8 if combo_index % 2 == 0 else -0.8)
+	var power: float = data.strike_knock if _attack == null else _attack.knock
+	if power > 0.0:
+		player.knock(away.normalized() * power, data.strike_lift if _attack == null else _attack.lift)
+	match attack_id:
+		&"sneeze":
+			player.slime(_attack.effect_seconds, _attack.effect_power)
+		&"tongue":
+			player.pull(global_position, _attack.effect_power, PERSONAL_SPACE)
 
 
 func _notice(role: Types.Role) -> void:
@@ -274,9 +613,13 @@ func _pick_target() -> Types.Role:
 
 func _move(point: Vector3, speed: float, delta: float) -> void:
 	var direction: Vector3 = _agent.direction(global_position, point, _session.clock)
-	velocity = direction * speed
+	velocity = velocity.move_toward(direction * speed, data.acceleration * delta)
 	if direction != Vector3.ZERO:
 		_turn(global_position + direction, delta)
+
+
+func _brake(delta: float) -> void:
+	velocity = velocity.move_toward(Vector3.ZERO, data.brake * delta)
 
 
 func _turn(point: Vector3, delta: float) -> void:
