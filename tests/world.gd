@@ -16,6 +16,8 @@ static func create() -> Session:
 	# face() ставит игрока за спину монстру; слабое место держим сбоку, чтобы урон был обычным.
 	session.hunter.weak_side = Types.Side.LEFT
 	session.hunter._weak_until = INF
+	# Броню проверяет test_boss.gd, остальным нужен простой урон.
+	session.hunter.armored = false
 	# Особые атаки проверяются отдельно, чтобы не вмешивались случайно.
 	session.hunter._special_ready_at = INF
 	# Первый вдох уже сделан: сам вдох проверяет test_chain.gd.
@@ -49,6 +51,7 @@ static func hide(session: Session, role: Types.Role) -> void:
 
 
 static func kill_hunter(session: Session) -> void:
+	session.hunter.armored = false
 	session.hunter.receive_hit(Types.Role.BLIND, session.hunter.health)
 
 

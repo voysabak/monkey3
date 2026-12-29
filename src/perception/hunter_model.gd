@@ -5,6 +5,7 @@ extends Node3D
 var _hunter: Hunter
 ## Торчит из заднего кармана, пока не украли.
 var _banana: Node3D = Node3D.new()
+var _plate: Node3D = Node3D.new()
 var _root: Node3D = Node3D.new()
 var _body: Node3D = Node3D.new()
 var _lean: Vector3 = Vector3.ZERO
@@ -38,6 +39,20 @@ static func create(hunter: Hunter) -> HunterModel:
 	EventBus.monster_robbed.connect(model._on_robbed)
 	EventBus.enemy_attack_resolved.connect(model._on_attack)
 	return model
+
+
+## Костяной панцирь на спине: по нему видно, цела ли броня.
+func _build_plate() -> void:
+	_body.add_child(_plate)
+	var bone: Material = Surfaces.of("rust", 0.9, Color(0.75, 0.72, 0.68))
+	for row: int in 4:
+		for side: float in [-1.0, 1.0]:
+			var scale_part: MeshInstance3D = Shapes.ball(_plate, Vector3(0.52 - row * 0.05, 0.34, 0.14), Vector3(side * 0.2, 1.98 - row * 0.22, 0.6 - absf(row - 1.0) * 0.05), Color.WHITE)
+			scale_part.material_override = bone
+			scale_part.rotation = Vector3(-0.35, side * 0.4, side * 0.12)
+	for index: int in 6:
+		var rivet: MeshInstance3D = Shapes.ball(_plate, Vector3.ONE * 0.06, Vector3((index % 2 - 0.5) * 0.66, 1.95 - floori(index / 2.0) * 0.24, 0.62), Color(0.9, 0.7, 0.3))
+		rivet.rotation.z = index
 
 
 func _on_robbed(id: int, _what: StringName) -> void:
@@ -96,6 +111,7 @@ func _build() -> void:
 		_body.add_child(leg)
 		Surfaces.model(leg, "hunter_leg", hide)
 		_legs.append(leg)
+	_build_plate()
 	_banana.position = Vector3(0.2, 1.15, 0.5)
 	_body.add_child(_banana)
 	Furniture.banana(_banana, Vector3.ZERO, 0.75, 0.4)
@@ -223,11 +239,13 @@ func _crack_line(parent: Node3D, skin: TriangleMesh, side: Types.Side, line: Arr
 
 func _update_cracks() -> void:
 	for side: Types.Side in _cracks:
-		_cracks[side].visible = _hunter.is_alive() and side == _hunter.weak_side and not _hunter.session.is_dark()
+		_cracks[side].visible = _hunter.is_alive() and side == _hunter.weak_side and _hunter.is_open() and not _hunter.session.is_dark()
 
 
 func _process(delta: float) -> void:
 	_update_cracks()
+	var bare: bool = _hunter.armored and _hunter.is_open()
+	_plate.visible = _hunter.armored and not bare
 	_flinch = maxf(0.0, _flinch - delta * 4.0)
 	_slam = maxf(0.0, _slam - delta * (3.2 if _hunter.attack_id == &"swipe" else 2.0))
 	if not _hunter.is_alive():

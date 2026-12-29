@@ -30,6 +30,8 @@ func _build() -> void:
 	EventBus.impact.connect(_on_impact)
 	EventBus.enemy_windup_started.connect(_on_windup)
 	EventBus.enemy_attack_resolved.connect(_on_resolved)
+	EventBus.armor_torn.connect(func(_id: int) -> void:
+		_burst(_session.hunter.global_position + Vector3.UP * 2.0 - _session.hunter.facing() * 0.7, Color(0.75, 0.7, 0.62), 45, 7.0, 60.0, Vector3.UP - _session.hunter.facing(), 0.09))
 	EventBus.critter_died.connect(func(_id: int, kind: StringName, point: Vector3) -> void:
 		_burst(point + Vector3.UP * 0.4, Color(0.5, 0.95, 1.0) if kind == &"whisper" else Color(0.5, 0.85, 0.15), 40, 5.0, 180.0, Vector3.UP, 0.05))
 	EventBus.enemy_damaged.connect(func(_id: int, _by: Types.Role, amount: int) -> void:
